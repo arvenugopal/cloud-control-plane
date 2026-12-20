@@ -1,0 +1,7 @@
+project_id   = "ccp-platform-stage-0001"
+region       = "asia-southeast1"
+cidr         = "10.31.0.0/16"
+cluster_size = "medium"
+env          = "stage"
+owner        = "platform-core"
+cost_center  = "cc-1001"

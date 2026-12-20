@@ -1,0 +1,6 @@
+region       = "southeastasia"
+cidr         = "10.21.0.0/16"
+cluster_size = "medium"
+env          = "stage"
+owner        = "platform-core"
+cost_center  = "cc-1001"

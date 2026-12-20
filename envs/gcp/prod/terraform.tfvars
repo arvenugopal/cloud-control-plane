@@ -1,0 +1,7 @@
+project_id   = "ccp-platform-prod-0001"
+region       = "asia-southeast1"
+cidr         = "10.32.0.0/16"
+cluster_size = "large"
+env          = "prod"
+owner        = "platform-core"
+cost_center  = "cc-1001"

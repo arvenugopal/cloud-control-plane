@@ -1,0 +1,6 @@
+region       = "ap-southeast-1"
+cidr         = "10.12.0.0/16"
+cluster_size = "large"
+env          = "prod"
+owner        = "platform-core"
+cost_center  = "cc-1001"

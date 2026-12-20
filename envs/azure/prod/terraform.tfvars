@@ -1,0 +1,6 @@
+region       = "southeastasia"
+cidr         = "10.22.0.0/16"
+cluster_size = "large"
+env          = "prod"
+owner        = "platform-core"
+cost_center  = "cc-1001"

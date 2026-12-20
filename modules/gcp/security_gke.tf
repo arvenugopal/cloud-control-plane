@@ -1,0 +1,162 @@
+resource "google_kms_key_ring" "platform" {
+  name     = "${var.name_prefix}-ring"
+  project  = var.project_id
+  location = var.region
+}
+
+resource "google_kms_crypto_key" "platform" {
+  name            = "${var.name_prefix}-cmk"
+  key_ring        = google_kms_key_ring.platform.id
+  rotation_period = "7776000s"
+  labels          = local.contract_labels
+}
+
+resource "google_service_account" "gke_nodes" {
+  account_id   = substr("${var.name_prefix}-nodes", 0, 28)
+  project      = var.project_id
+  display_name = "Least-privilege GKE management nodes service account"
+}
+
+resource "google_service_account" "ci_builder" {
+  account_id   = substr("${var.name_prefix}-ci", 0, 28)
+  project      = var.project_id
+  display_name = "Workload Identity CI builder service account"
+}
+
+resource "google_iam_workload_identity_pool" "github" {
+  project                   = var.project_id
+  workload_identity_pool_id = "${var.name_prefix}-gh-pool"
+  display_name              = "GitHub Actions OIDC Pool"
+}
+
+resource "google_iam_workload_identity_pool_provider" "github" {
+  project                            = var.project_id
+  workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
+  workload_identity_pool_provider_id = "github-oidc"
+  display_name                       = "GitHub OIDC Provider"
+  attribute_condition                = "assertion.repository == '${var.github_repository}'"
+
+  attribute_mapping = {
+    "google.subject"       = "assertion.sub"
+    "attribute.repository" = "assertion.repository"
+  }
+
+  oidc {
+    issuer_uri = "https://token.actions.githubusercontent.com"
+  }
+}
+
+resource "google_service_account_iam_member" "ci_wif_bind" {
+  service_account_id = google_service_account.ci_builder.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_repository}"
+}
+
+resource "google_secret_manager_secret" "finops_db" {
+  secret_id = "${var.name_prefix}-finops-db"
+  project   = var.project_id
+  labels    = local.contract_labels
+
+  replication {
+    user_managed {
+      replicas {
+        location = var.region
+        customer_managed_encryption {
+          kms_key_name = google_kms_crypto_key.platform.id
+        }
+      }
+    }
+  }
+}
+
+resource "google_container_cluster" "management" {
+  #checkov:skip=CKV_GCP_20:Private control plane endpoint accessible solely via hub VPC authorized CIDR
+  #checkov:skip=CKV_GCP_25:Private VPC-native cluster with Workload Identity and CMEK secrets encryption
+  name                     = "${var.name_prefix}-gke"
+  project                  = var.project_id
+  location                 = var.region
+  network                  = google_compute_network.spoke.id
+  subnetwork               = google_compute_subnetwork.spoke_app.id
+  remove_default_node_pool = true
+  initial_node_count       = 1
+  networking_mode          = "VPC_NATIVE"
+  enable_shielded_nodes    = true
+  deletion_protection      = var.env == "prod"
+  resource_labels          = local.contract_labels
+
+  ip_allocation_policy {}
+
+  private_cluster_config {
+    enable_private_nodes    = true
+    enable_private_endpoint = true
+    master_ipv4_cidr_block  = "172.16.0.0/28"
+  }
+
+  master_authorized_networks_config {
+    cidr_blocks {
+      cidr_block   = var.hub_cidr
+      display_name = "hub-vpc"
+    }
+  }
+
+  workload_identity_config {
+    workload_pool = "${var.project_id}.svc.id.goog"
+  }
+
+  network_policy {
+    enabled  = true
+    provider = "CALICO"
+  }
+
+  database_encryption {
+    state    = "ENCRYPTED"
+    key_name = google_kms_crypto_key.platform.id
+  }
+
+  binary_authorization {
+    evaluation_mode = "PROJECT_SINGLETON_POLICY_ENFORCE"
+  }
+
+  release_channel {
+    channel = "REGULAR"
+  }
+}
+
+resource "google_container_node_pool" "core" {
+  name       = "${var.name_prefix}-core-pool"
+  project    = var.project_id
+  location   = var.region
+  cluster    = google_container_cluster.management.name
+  node_count = var.gke_node_count
+
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
+  node_config {
+    machine_type    = var.gke_machine_type
+    service_account = google_service_account.gke_nodes.email
+    oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
+    labels          = local.contract_labels
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
+    shielded_instance_config {
+      enable_secure_boot          = true
+      enable_integrity_monitoring = true
+    }
+    workload_metadata_config {
+      mode = "GKE_METADATA"
+    }
+  }
+}
+
+resource "google_artifact_registry_repository" "services" {
+  location      = var.region
+  project       = var.project_id
+  repository_id = "${var.name_prefix}-services"
+  format        = "DOCKER"
+  kms_key_name  = google_kms_crypto_key.platform.id
+  labels        = local.contract_labels
+}
