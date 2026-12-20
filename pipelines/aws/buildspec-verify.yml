@@ -1,0 +1,9 @@
+version: 0.2
+
+phases:
+  build:
+    commands:
+      - TARGET_ENV="${TARGET_ENV:-envs/aws/dev}"
+      - pytest tests/integration/test_m4_apis_and_mcp.py
+      - terraform -chdir="${TARGET_ENV}" init -input=false
+      - terraform -chdir="${TARGET_ENV}" plan -detailed-exitcode -input=false -no-color

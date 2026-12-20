@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ccp-inventory
+  labels:
+    owner: {{ .Values.labels.owner }}
+    cost_center: {{ .Values.labels.cost_center }}
+    env: {{ .Values.labels.env }}
+    app: {{ .Values.labels.app }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ccp-inventory
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ccp-inventory
+        owner: {{ .Values.labels.owner }}
+        cost_center: {{ .Values.labels.cost_center }}
+        env: {{ .Values.labels.env }}
+        app: {{ .Values.labels.app }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.securityContext.runAsUser }}
+      containers:
+        - name: inventory
+          image: "{{ .Values.image.inventoryRepository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: 8001
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8001
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ccp-finops
+  labels:
+    owner: {{ .Values.labels.owner }}
+    cost_center: {{ .Values.labels.cost_center }}
+    env: {{ .Values.labels.env }}
+    app: {{ .Values.labels.app }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ccp-finops
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ccp-finops
+        owner: {{ .Values.labels.owner }}
+        cost_center: {{ .Values.labels.cost_center }}
+        env: {{ .Values.labels.env }}
+        app: {{ .Values.labels.app }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.securityContext.runAsUser }}
+      containers:
+        - name: finops
+          image: "{{ .Values.image.finopsRepository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: 8002
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8002
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8002

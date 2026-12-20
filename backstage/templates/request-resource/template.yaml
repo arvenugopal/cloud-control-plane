@@ -1,0 +1,95 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: request-cloud-resource
+  title: Request a Database, Bucket, or Cluster (Crossplane PR)
+  description: Generates a portable Crossplane claim YAML and opens a pull request across AWS, Azure, or GCP.
+  tags:
+    - crossplane
+    - self-service
+    - multi-cloud
+spec:
+  owner: platform-core
+  type: infrastructure
+  parameters:
+    - title: Resource Request Details
+      required:
+        - kind
+        - name
+        - cloud
+        - region
+        - size
+        - owner
+        - costCenter
+        - env
+        - app
+      properties:
+        kind:
+          title: Resource Kind
+          type: string
+          enum: ["Database", "Bucket", "Cluster"]
+        name:
+          title: Resource Name
+          type: string
+          pattern: "^[a-z0-9-]+$"
+        cloud:
+          title: Cloud Provider
+          type: string
+          enum: ["aws", "azure", "gcp"]
+        region:
+          title: Approved Cloud Region
+          type: string
+          enum:
+            - ap-southeast-1
+            - us-east-1
+            - eu-west-1
+            - southeastasia
+            - eastus
+            - westeurope
+            - asia-southeast1
+            - us-central1
+            - europe-west1
+        size:
+          title: T-Shirt Size
+          type: string
+          enum: ["small", "medium", "large"]
+          default: small
+        owner:
+          title: Owning Team Slug
+          type: string
+        costCenter:
+          title: Cost Center (cc-NNNN)
+          type: string
+          pattern: "^cc-[0-9]{4}$"
+        env:
+          title: Environment
+          type: string
+          enum: ["dev", "stage", "prod"]
+        app:
+          title: Application Name
+          type: string
+  steps:
+    - id: render-claim
+      name: Render Crossplane Claim
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          kind: ${{ parameters.kind }}
+          name: ${{ parameters.name }}
+          cloud: ${{ parameters.cloud }}
+          region: ${{ parameters.region }}
+          size: ${{ parameters.size }}
+          owner: ${{ parameters.owner }}
+          costCenter: ${{ parameters.costCenter }}
+          env: ${{ parameters.env }}
+          app: ${{ parameters.app }}
+    - id: open-pr
+      name: Open Pull Request
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=arvenugopal&repo=cloud-control-plane
+        branchName: crossplane-${{ parameters.owner }}-${{ parameters.name }}
+        title: "feat(${{ parameters.cloud }}): request ${{ parameters.kind }} ${{ parameters.name }}"
+        description: Self-service Crossplane claim for ${{ parameters.app }} (${{ parameters.costCenter }}).
+        targetPath: crossplane/examples/${{ parameters.name }}

@@ -1,0 +1,17 @@
+apiVersion: platform.ccp.io/v1alpha1
+kind: ${{ values.kind }}
+metadata:
+  name: ${{ values.name }}
+  namespace: team-${{ values.owner }}
+spec:
+  compositionSelector:
+    matchLabels:
+      cloud: ${{ values.cloud }}
+  parameters:
+    cloud: ${{ values.cloud }}
+    region: ${{ values.region }}
+    size: ${{ values.size }}
+    owner: ${{ values.owner }}
+    costCenter: ${{ values.costCenter }}
+    env: ${{ values.env }}
+    app: ${{ values.app }}

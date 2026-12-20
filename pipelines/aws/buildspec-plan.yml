@@ -1,0 +1,18 @@
+version: 0.2
+
+phases:
+  build:
+    commands:
+      - TARGET_ENV="${TARGET_ENV:-envs/aws/dev}"
+      - terraform -chdir="${TARGET_ENV}" init -input=false
+      - terraform -chdir="${TARGET_ENV}" plan -input=false -no-color -out="${CODEBUILD_SRC_DIR}/tfplan.bin"
+      - sha256sum "${CODEBUILD_SRC_DIR}/tfplan.bin" > "${CODEBUILD_SRC_DIR}/tfplan.sha256"
+      - terraform -chdir="${TARGET_ENV}" show -no-color "${CODEBUILD_SRC_DIR}/tfplan.bin" > "${CODEBUILD_SRC_DIR}/tfplan.summary.txt"
+      - echo "APPROVED PLAN SHA-256 DIGEST:"
+      - cat "${CODEBUILD_SRC_DIR}/tfplan.sha256"
+
+artifacts:
+  files:
+    - tfplan.bin
+    - tfplan.sha256
+    - tfplan.summary.txt

@@ -1,0 +1,20 @@
+substitutions:
+  _TARGET_ENV: envs/gcp/dev
+  _STATE_BUCKET: ccp-dev-state
+  _PLAN_BUCKET: ccp-dev-plans
+
+steps:
+  - name: hashicorp/terraform:1.9.8
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        terraform -chdir="${_TARGET_ENV}" init -input=false -backend-config="bucket=${_STATE_BUCKET}" -backend-config="prefix=${_TARGET_ENV}"
+        terraform -chdir="${_TARGET_ENV}" plan -input=false -no-color -out=/workspace/tfplan.bin
+        sha256sum /workspace/tfplan.bin > /workspace/tfplan.sha256
+        cat /workspace/tfplan.sha256
+  - name: gcr.io/cloud-builders/gsutil
+    args: ["cp", "/workspace/tfplan.bin", "/workspace/tfplan.sha256", "gs://${_PLAN_BUCKET}/${_TARGET_ENV}/${BUILD_ID}/"]
+options:
+  logging: CLOUD_LOGGING_ONLY

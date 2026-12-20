@@ -1,0 +1,191 @@
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform-core
+  description: Cloud Control Plane engineering and governance team
+spec:
+  type: team
+  profile:
+    displayName: Platform Core
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: payments-core
+  description: Application engineering team consuming self-service infra
+spec:
+  type: team
+  profile:
+    displayName: Payments Core
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: cloud-control-plane
+  description: Multi-cloud landing zones, Crossplane self-service, FOCUS FinOps, inventory, and policy guardrails
+  annotations:
+    backstage.io/techdocs-ref: dir:..
+    cloud-control-plane.io/cost-card-endpoint: /api/v1/finops/backstage-card
+    cloud-control-plane.io/compliance-endpoint: /api/v1/compliance/report
+    cloud-control-plane.io/drift-endpoint: /api/v1/drift
+spec:
+  owner: platform-core
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: finops
+  description: Multi-cloud FOCUS cost ingestion, idle waste detector, forecasting, and budget alerts
+  annotations:
+    cloud-control-plane.io/cost-center: cc-1001
+    cloud-control-plane.io/cost-card-endpoint: /api/v1/finops/backstage-card
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-core
+  system: cloud-control-plane
+  providesApis:
+    - finops-rest-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: inventory
+  description: Multi-cloud asset inventory, Terraform drift checker, compliance reporter, and MCP server
+  annotations:
+    cloud-control-plane.io/cost-center: cc-1001
+    cloud-control-plane.io/drift-endpoint: /api/v1/drift
+    cloud-control-plane.io/compliance-endpoint: /api/v1/compliance/report
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-core
+  system: cloud-control-plane
+  providesApis:
+    - inventory-rest-api
+    - control-plane-mcp-api
+  consumesApis:
+    - finops-rest-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: inventory-rest-api
+  description: Inventory, drift, compliance report, and Backstage sync REST API
+spec:
+  type: openapi
+  lifecycle: production
+  owner: platform-core
+  system: cloud-control-plane
+  definition: |
+    openapi: 3.1.0
+    info:
+      title: Cloud Control Plane Inventory API
+      version: 0.1.0
+    paths:
+      /api/v1/resources:
+        get:
+          summary: List multi-cloud resources
+      /api/v1/drift:
+        get:
+          summary: Query configuration drift status
+      /api/v1/compliance/report:
+        post:
+          summary: Evaluate plans and generate JSON/HTML compliance report
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: finops-rest-api
+  description: Multi-cloud FOCUS cost analytics, waste, forecast, and alert REST API
+spec:
+  type: openapi
+  lifecycle: production
+  owner: platform-core
+  system: cloud-control-plane
+  definition: |
+    openapi: 3.1.0
+    info:
+      title: Cloud Control Plane FinOps FOCUS API
+      version: 0.1.0
+    paths:
+      /api/v1/finops/costs:
+        get:
+          summary: Multi-cloud cost breakdown
+      /api/v1/finops/waste:
+        get:
+          summary: Idle resource finder
+      /api/v1/finops/forecast:
+        get:
+          summary: Month-end cost forecast
+      /api/v1/finops/backstage-card:
+        get:
+          summary: Backstage Cost Card feed
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: control-plane-mcp-api
+  description: JSON-RPC 2.0 Model Context Protocol endpoint for AI agents
+spec:
+  type: mcp-jsonrpc
+  lifecycle: production
+  owner: platform-core
+  system: cloud-control-plane
+  definition: |
+    {
+      "protocol": "mcp/2024-11-05",
+      "transport": "streamable-http",
+      "endpoint": "/mcp",
+      "tools": ["query_inventory", "get_drift_status", "get_compliance_summary", "get_cost_summary"]
+    }
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-prod-landing-zone
+  description: AWS ap-southeast-1 landing zone with EKS, RDS PostgreSQL, KMS, and CUR 2.0
+  annotations:
+    cloud-control-plane.io/cloud: aws
+    cloud-control-plane.io/cost-center: cc-1001
+spec:
+  type: landing-zone
+  owner: platform-core
+  system: cloud-control-plane
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: azure-prod-landing-zone
+  description: Azure southeastasia landing zone with AKS, PostgreSQL Flexible Server, Key Vault, and Cost Export
+  annotations:
+    cloud-control-plane.io/cloud: azure
+    cloud-control-plane.io/cost-center: cc-1001
+spec:
+  type: landing-zone
+  owner: platform-core
+  system: cloud-control-plane
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: gcp-prod-landing-zone
+  description: GCP asia-southeast1 landing zone with GKE, Cloud SQL PostgreSQL, Cloud KMS, and BigQuery Billing Export
+  annotations:
+    cloud-control-plane.io/cloud: gcp
+    cloud-control-plane.io/cost-center: cc-1001
+spec:
+  type: landing-zone
+  owner: platform-core
+  system: cloud-control-plane
+---
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: cloud-control-plane-templates
+spec:
+  targets:
+    - ./templates/request-resource/template.yaml
+    - ./templates/add-environment/template.yaml

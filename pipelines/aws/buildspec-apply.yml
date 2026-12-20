@@ -1,0 +1,10 @@
+version: 0.2
+
+phases:
+  build:
+    commands:
+      - TARGET_ENV="${TARGET_ENV:-envs/aws/dev}"
+      - PLAN_DIR="${CODEBUILD_SRC_DIR_PlanArtifact:-.}"
+      - bash pipelines/common/verify_plan_hash.sh "${PLAN_DIR}/tfplan.bin" "${PLAN_DIR}/tfplan.sha256"
+      - terraform -chdir="${TARGET_ENV}" init -input=false
+      - terraform -chdir="${TARGET_ENV}" apply -input=false -auto-approve "${PLAN_DIR}/tfplan.bin"

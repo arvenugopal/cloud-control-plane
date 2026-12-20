@@ -1,0 +1,39 @@
+apiVersion: skaffold/v4beta11
+kind: Config
+metadata:
+  name: cloud-control-plane
+deploy:
+  helm:
+    releases:
+      - name: cloud-control-plane
+        chartPath: ../../deploy/helm/cloud-control-plane
+        namespace: cloud-control-plane
+        createNamespace: true
+        valuesFiles:
+          - ../../deploy/helm/cloud-control-plane/values.yaml
+profiles:
+  - name: dev
+    deploy:
+      helm:
+        releases:
+          - name: cloud-control-plane
+            chartPath: ../../deploy/helm/cloud-control-plane
+            setValues:
+              labels.env: dev
+  - name: stage
+    deploy:
+      helm:
+        releases:
+          - name: cloud-control-plane
+            chartPath: ../../deploy/helm/cloud-control-plane
+            setValues:
+              labels.env: stage
+  - name: prod
+    deploy:
+      helm:
+        releases:
+          - name: cloud-control-plane
+            chartPath: ../../deploy/helm/cloud-control-plane
+            setValues:
+              labels.env: prod
+              replicaCount: 3

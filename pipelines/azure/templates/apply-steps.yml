@@ -1,0 +1,35 @@
+parameters:
+  - name: envName
+    type: string
+  - name: serviceConnection
+    type: string
+  - name: stateResourceGroup
+    type: string
+  - name: stateStorageAccount
+    type: string
+
+steps:
+  - download: current
+    artifact: tfplan-${{ parameters.envName }}
+  - task: AzureCLI@2
+    displayName: "Verify Plan SHA-256 and Apply (${{ parameters.envName }})"
+    inputs:
+      azureSubscription: ${{ parameters.serviceConnection }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      addSpnToEnvironment: true
+      inlineScript: |
+        set -euo pipefail
+        export ARM_USE_OIDC=true
+        export ARM_CLIENT_ID="$servicePrincipalId"
+        export ARM_TENANT_ID="$tenantId"
+        PLAN_DIR="$(Pipeline.Workspace)/tfplan-${{ parameters.envName }}"
+        bash pipelines/common/verify_plan_hash.sh "${PLAN_DIR}/tfplan.bin" "${PLAN_DIR}/tfplan.sha256"
+        DIR="envs/azure/${{ parameters.envName }}"
+        terraform -chdir="${DIR}" init -input=false \
+          -backend-config="resource_group_name=${{ parameters.stateResourceGroup }}" \
+          -backend-config="storage_account_name=${{ parameters.stateStorageAccount }}" \
+          -backend-config="container_name=tfstate" \
+          -backend-config="key=${{ parameters.envName }}.tfstate" \
+          -backend-config="use_azuread_auth=true"
+        terraform -chdir="${DIR}" apply -input=false -auto-approve "${PLAN_DIR}/tfplan.bin"

@@ -1,0 +1,108 @@
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - modules/common/**
+      - modules/azure/**
+      - envs/azure/**
+      - policy/**
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: ccp-kv-secrets
+  - name: serviceConnection
+    value: ccp-azure-wif
+  - name: stateResourceGroup
+    value: rg-ccp-tfstate
+  - name: stateStorageAccount
+    value: stccptfstate
+
+stages:
+  - stage: Validate
+    jobs:
+      - job: ValidateInfra
+        steps:
+          - template: templates/validate-steps.yml
+
+  - stage: Plan
+    dependsOn: Validate
+    jobs:
+      - job: PlanDev
+        steps:
+          - template: templates/plan-steps.yml
+            parameters:
+              envName: dev
+              serviceConnection: $(serviceConnection)
+              stateResourceGroup: $(stateResourceGroup)
+              stateStorageAccount: $(stateStorageAccount)
+      - job: PlanStage
+        steps:
+          - template: templates/plan-steps.yml
+            parameters:
+              envName: stage
+              serviceConnection: $(serviceConnection)
+              stateResourceGroup: $(stateResourceGroup)
+              stateStorageAccount: $(stateStorageAccount)
+      - job: PlanProd
+        steps:
+          - template: templates/plan-steps.yml
+            parameters:
+              envName: prod
+              serviceConnection: $(serviceConnection)
+              stateResourceGroup: $(stateResourceGroup)
+              stateStorageAccount: $(stateStorageAccount)
+
+  - stage: ApplyDev
+    dependsOn: Plan
+    jobs:
+      - deployment: DeployDev
+        environment: dev
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - template: templates/apply-steps.yml
+                  parameters:
+                    envName: dev
+                    serviceConnection: $(serviceConnection)
+                    stateResourceGroup: $(stateResourceGroup)
+                    stateStorageAccount: $(stateStorageAccount)
+
+  - stage: ApplyStage
+    dependsOn: ApplyDev
+    jobs:
+      - deployment: DeployStage
+        environment: stage
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - template: templates/apply-steps.yml
+                  parameters:
+                    envName: stage
+                    serviceConnection: $(serviceConnection)
+                    stateResourceGroup: $(stateResourceGroup)
+                    stateStorageAccount: $(stateStorageAccount)
+
+  - stage: ApplyProd
+    dependsOn: ApplyStage
+    jobs:
+      - deployment: DeployProd
+        environment: prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - template: templates/apply-steps.yml
+                  parameters:
+                    envName: prod
+                    serviceConnection: $(serviceConnection)
+                    stateResourceGroup: $(stateResourceGroup)
+                    stateStorageAccount: $(stateStorageAccount)

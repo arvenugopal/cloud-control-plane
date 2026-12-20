@@ -1,0 +1,14 @@
+site_name: Cloud Control Plane TechDocs
+docs_dir: ../docs
+plugins:
+  - techdocs-core
+nav:
+  - Architecture: ARCHITECTURE.md
+  - ADRs:
+      - Crossplane vs Terraform: adr/ADR-001-crossplane-vs-terraform.md
+      - FOCUS Cost Schema: adr/ADR-002-focus-cost-schema.md
+      - Plan-Hash Approval: adr/ADR-003-plan-hash-approval.md
+  - Runbooks:
+      - Team Onboarding: runbooks/onboarding-team.md
+      - Key Rotation: runbooks/rotating-keys.md
+      - Handling Drift: runbooks/handling-drift.md

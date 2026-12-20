@@ -1,0 +1,72 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: add-cloud-environment
+  title: Add a Standardized Landing Zone Environment
+  description: Scaffolds envs/<cloud>/<env>/ bound to modules/common and opens a pull request.
+  tags:
+    - terraform
+    - landing-zone
+    - multi-cloud
+spec:
+  owner: platform-core
+  type: infrastructure
+  parameters:
+    - title: Environment Definition
+      required:
+        - cloud
+        - env
+        - region
+        - cidr
+        - clusterSize
+        - owner
+        - costCenter
+      properties:
+        cloud:
+          title: Cloud
+          type: string
+          enum: ["aws", "azure", "gcp"]
+        env:
+          title: Environment Name
+          type: string
+          enum: ["dev", "stage", "prod"]
+        region:
+          title: Approved Region
+          type: string
+        cidr:
+          title: Non-Overlapping /16 CIDR
+          type: string
+        clusterSize:
+          title: Cluster Size
+          type: string
+          enum: ["small", "medium", "large"]
+        owner:
+          title: Owner Team
+          type: string
+        costCenter:
+          title: Cost Center
+          type: string
+          pattern: "^cc-[0-9]{4}$"
+  steps:
+    - id: render-env
+      name: Render Environment Composition
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          cloud: ${{ parameters.cloud }}
+          env: ${{ parameters.env }}
+          region: ${{ parameters.region }}
+          cidr: ${{ parameters.cidr }}
+          clusterSize: ${{ parameters.clusterSize }}
+          owner: ${{ parameters.owner }}
+          costCenter: ${{ parameters.costCenter }}
+    - id: open-pr
+      name: Open Pull Request
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=arvenugopal&repo=cloud-control-plane
+        branchName: env-${{ parameters.cloud }}-${{ parameters.env }}
+        title: "feat(${{ parameters.cloud }}): add ${{ parameters.env }} landing zone environment"
+        description: Standard landing zone composition using modules/common contract.
+        targetPath: envs/${{ parameters.cloud }}/${{ parameters.env }}

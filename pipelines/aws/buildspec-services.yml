@@ -1,0 +1,29 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+  pre_build:
+    commands:
+      - python -m pip install --upgrade pip && pip install -r requirements.txt
+      - ruff check .
+      - mypy services
+      - pytest -v
+      - aws ecr get-login-password --region "${AWS_REGION}" | docker login --username AWS --password-stdin "${ECR_REGISTRY}"
+  build:
+    commands:
+      - IMAGE_TAG="${CODEBUILD_RESOLVED_SOURCE_VERSION:-latest}"
+      - docker build -f services/inventory/Dockerfile -t "${ECR_REGISTRY}/ccp-inventory:${IMAGE_TAG}" .
+      - docker build -f services/finops/Dockerfile -t "${ECR_REGISTRY}/ccp-finops:${IMAGE_TAG}" .
+      - trivy image --exit-code 1 --severity HIGH,CRITICAL "${ECR_REGISTRY}/ccp-inventory:${IMAGE_TAG}"
+      - trivy image --exit-code 1 --severity HIGH,CRITICAL "${ECR_REGISTRY}/ccp-finops:${IMAGE_TAG}"
+  post_build:
+    commands:
+      - docker push "${ECR_REGISTRY}/ccp-inventory:${IMAGE_TAG}"
+      - docker push "${ECR_REGISTRY}/ccp-finops:${IMAGE_TAG}"
+      - cosign sign --yes "${ECR_REGISTRY}/ccp-inventory:${IMAGE_TAG}"
+      - cosign sign --yes "${ECR_REGISTRY}/ccp-finops:${IMAGE_TAG}"
+      - aws eks update-kubeconfig --region "${AWS_REGION}" --name "${EKS_CLUSTER_NAME}"
+      - helm upgrade --install ccp deploy/helm/cloud-control-plane --namespace cloud-control-plane --create-namespace --set image.tag="${IMAGE_TAG}" --wait
+      - pytest tests/integration/test_m4_apis_and_mcp.py

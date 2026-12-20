@@ -1,0 +1,36 @@
+apiVersion: cloud-control-plane.io/v1alpha1
+kind: BackstagePluginFeedSpec
+metadata:
+  name: control-plane-entity-cards
+spec:
+  cards:
+    - id: cost-card
+      title: Multi-Cloud Cost Card (FOCUS)
+      sourceService: finops
+      endpoint: /api/v1/finops/backstage-card
+      queryParams:
+        - owner
+        - cost_center
+      fields:
+        - mtd_effective_usd
+        - forecast_month_end_usd
+        - by_cloud
+    - id: compliance-card
+      title: OPA & Kyverno Compliance Card
+      sourceService: inventory
+      endpoint: /api/v1/compliance/report
+      fields:
+        - compliance_percent
+        - by_cloud
+        - violations
+    - id: drift-status-card
+      title: Terraform Drift Status Card
+      sourceService: inventory
+      endpoint: /api/v1/drift
+      queryParams:
+        - cloud
+        - status
+      fields:
+        - status
+        - drifted_resources
+        - checked_at

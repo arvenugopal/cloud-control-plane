@@ -1,0 +1,79 @@
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - services/**
+      - deploy/helm/**
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: ccp-kv-secrets
+  - name: serviceConnection
+    value: ccp-azure-wif
+  - name: acrLoginServer
+    value: $(ACR_LOGIN_SERVER)
+  - name: aksClusterName
+    value: $(AKS_CLUSTER_NAME)
+  - name: aksResourceGroup
+    value: $(AKS_RESOURCE_GROUP)
+
+stages:
+  - stage: TestScanSign
+    jobs:
+      - job: BuildServices
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: "3.12"
+          - script: |
+              set -euo pipefail
+              python -m pip install --upgrade pip && pip install -r requirements.txt
+              ruff check .
+              mypy services
+              pytest -v
+              docker build -f services/inventory/Dockerfile -t "$(acrLoginServer)/ccp-inventory:$(Build.SourceVersion)" .
+              docker build -f services/finops/Dockerfile -t "$(acrLoginServer)/ccp-finops:$(Build.SourceVersion)" .
+              trivy image --exit-code 1 --severity HIGH,CRITICAL "$(acrLoginServer)/ccp-inventory:$(Build.SourceVersion)"
+              trivy image --exit-code 1 --severity HIGH,CRITICAL "$(acrLoginServer)/ccp-finops:$(Build.SourceVersion)"
+            displayName: "Lint, Test, Build, and Trivy Scan"
+          - task: AzureCLI@2
+            displayName: "Push Signed Images to ACR"
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                az acr login --name "$(acrLoginServer)"
+                docker push "$(acrLoginServer)/ccp-inventory:$(Build.SourceVersion)"
+                docker push "$(acrLoginServer)/ccp-finops:$(Build.SourceVersion)"
+                cosign sign --yes "$(acrLoginServer)/ccp-inventory:$(Build.SourceVersion)"
+                cosign sign --yes "$(acrLoginServer)/ccp-finops:$(Build.SourceVersion)"
+
+  - stage: DeployAKSProd
+    dependsOn: TestScanSign
+    jobs:
+      - deployment: HelmDeployProd
+        environment: prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: AzureCLI@2
+                  displayName: "Deploy Helm Chart to AKS"
+                  inputs:
+                    azureSubscription: $(serviceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -euo pipefail
+                      az aks get-credentials --resource-group "$(aksResourceGroup)" --name "$(aksClusterName)" --overwrite-existing
+                      helm upgrade --install ccp deploy/helm/cloud-control-plane \
+                        --namespace cloud-control-plane --create-namespace \
+                        --set image.tag="$(Build.SourceVersion)" --wait
+                      pytest tests/integration/test_m4_apis_and_mcp.py

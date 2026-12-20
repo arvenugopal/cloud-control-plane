@@ -1,0 +1,20 @@
+steps:
+  - name: hashicorp/terraform:1.9.8
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        terraform fmt -check -recursive modules envs
+        for dir in envs/gcp/dev envs/gcp/stage envs/gcp/prod; do
+          terraform -chdir="$dir" init -backend=false
+          terraform -chdir="$dir" validate
+        done
+  - name: ghcr.io/terraform-linters/tflint:v0.54.0
+    args: ["--recursive", "modules", "envs/gcp"]
+  - name: bridgecrew/checkov:3
+    args: ["-d", "envs/gcp", "--framework", "terraform"]
+  - name: openpolicyagent/conftest:latest
+    args: ["test", "policy/opa/fixtures/compliant_plan.json", "-p", "policy/opa/"]
+options:
+  logging: CLOUD_LOGGING_ONLY

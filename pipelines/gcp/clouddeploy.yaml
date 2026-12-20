@@ -1,0 +1,40 @@
+apiVersion: deploy.cloud.google.com/v1
+kind: DeliveryPipeline
+metadata:
+  name: ccp-services-pipeline
+description: Progressive GKE rollout for Inventory and FinOps services
+serialPipeline:
+  stages:
+    - targetId: gke-dev
+      profiles: ["dev"]
+    - targetId: gke-stage
+      profiles: ["stage"]
+    - targetId: gke-prod
+      profiles: ["prod"]
+---
+apiVersion: deploy.cloud.google.com/v1
+kind: Target
+metadata:
+  name: gke-dev
+description: GKE management cluster (dev)
+requireApproval: false
+gke:
+  cluster: projects/ccp-platform-dev-0001/locations/asia-southeast1/clusters/ccp-dev-cloud-control-plane-gke
+---
+apiVersion: deploy.cloud.google.com/v1
+kind: Target
+metadata:
+  name: gke-stage
+description: GKE management cluster (stage)
+requireApproval: false
+gke:
+  cluster: projects/ccp-platform-stage-0001/locations/asia-southeast1/clusters/ccp-stage-cloud-control-plane-gke
+---
+apiVersion: deploy.cloud.google.com/v1
+kind: Target
+metadata:
+  name: gke-prod
+description: GKE management cluster (prod - requires approval)
+requireApproval: true
+gke:
+  cluster: projects/ccp-platform-prod-0001/locations/asia-southeast1/clusters/ccp-prod-cloud-control-plane-gke

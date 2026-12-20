@@ -1,0 +1,20 @@
+substitutions:
+  _TARGET_ENV: envs/gcp/prod
+  _STATE_BUCKET: ccp-prod-state
+  _PLAN_BUCKET: ccp-prod-plans
+  _PLAN_BUILD_ID: ""
+
+steps:
+  - name: gcr.io/cloud-builders/gsutil
+    args: ["cp", "gs://${_PLAN_BUCKET}/${_TARGET_ENV}/${_PLAN_BUILD_ID}/tfplan.*", "/workspace/"]
+  - name: hashicorp/terraform:1.9.8
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        sh pipelines/common/verify_plan_hash.sh /workspace/tfplan.bin /workspace/tfplan.sha256
+        terraform -chdir="${_TARGET_ENV}" init -input=false -backend-config="bucket=${_STATE_BUCKET}" -backend-config="prefix=${_TARGET_ENV}"
+        terraform -chdir="${_TARGET_ENV}" apply -input=false -auto-approve /workspace/tfplan.bin
+options:
+  logging: CLOUD_LOGGING_ONLY

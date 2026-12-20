@@ -1,0 +1,13 @@
+steps:
+  - script: |
+      set -euo pipefail
+      terraform fmt -check -recursive modules envs
+      for dir in envs/azure/dev envs/azure/stage envs/azure/prod; do
+        terraform -chdir="$dir" init -backend=false
+        terraform -chdir="$dir" validate
+      done
+      tflint --init
+      tflint --recursive modules envs/azure
+      checkov -d envs/azure --framework terraform
+      conftest test policy/opa/fixtures/compliant_plan.json -p policy/opa/
+    displayName: "Terraform Validate, TFLint, Checkov, and Conftest"
