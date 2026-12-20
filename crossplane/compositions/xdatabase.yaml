@@ -1,0 +1,179 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xdatabase-aws
+  labels:
+    cloud: aws
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ccp.io/v1alpha1
+    kind: XDatabase
+  patchSets:
+    - name: aws-tags
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.owner
+          toFieldPath: spec.forProvider.tags.owner
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.costCenter
+          toFieldPath: spec.forProvider.tags.cost_center
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.env
+          toFieldPath: spec.forProvider.tags.env
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.app
+          toFieldPath: spec.forProvider.tags.app
+  resources:
+    - name: rds-postgres
+      base:
+        apiVersion: rds.aws.upbound.io/v1beta1
+        kind: Instance
+        spec:
+          forProvider:
+            engine: postgres
+            storageEncrypted: true
+            publiclyAccessible: false
+            iamDatabaseAuthenticationEnabled: true
+            backupRetentionPeriod: 7
+            autoMinorVersionUpgrade: true
+            skipFinalSnapshot: true
+      patches:
+        - type: PatchSet
+          patchSetName: aws-tags
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.region
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.engineVersion
+          toFieldPath: spec.forProvider.engineVersion
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.storageGb
+          toFieldPath: spec.forProvider.allocatedStorage
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.size
+          toFieldPath: spec.forProvider.instanceClass
+          transforms:
+            - type: map
+              map:
+                small: db.t4g.medium
+                medium: db.m6g.large
+                large: db.m6g.xlarge
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xdatabase-azure
+  labels:
+    cloud: azure
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ccp.io/v1alpha1
+    kind: XDatabase
+  patchSets:
+    - name: azure-tags
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.owner
+          toFieldPath: spec.forProvider.tags.owner
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.costCenter
+          toFieldPath: spec.forProvider.tags.cost_center
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.env
+          toFieldPath: spec.forProvider.tags.env
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.app
+          toFieldPath: spec.forProvider.tags.app
+  resources:
+    - name: azure-pg-flexible
+      base:
+        apiVersion: dbforpostgresql.azure.upbound.io/v1beta1
+        kind: FlexibleServer
+        spec:
+          forProvider:
+            publicNetworkAccessEnabled: false
+            backupRetentionDays: 7
+      patches:
+        - type: PatchSet
+          patchSetName: azure-tags
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.location
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.engineVersion
+          toFieldPath: spec.forProvider.version
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.storageGb
+          toFieldPath: spec.forProvider.storageMb
+          transforms:
+            - type: math
+              math:
+                multiply: 1024
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.size
+          toFieldPath: spec.forProvider.skuName
+          transforms:
+            - type: map
+              map:
+                small: GP_Standard_D2s_v3
+                medium: GP_Standard_D4s_v3
+                large: GP_Standard_D8s_v3
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xdatabase-gcp
+  labels:
+    cloud: gcp
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ccp.io/v1alpha1
+    kind: XDatabase
+  patchSets:
+    - name: gcp-labels
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.owner
+          toFieldPath: spec.forProvider.settings[0].userLabels.owner
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.costCenter
+          toFieldPath: spec.forProvider.settings[0].userLabels.cost_center
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.env
+          toFieldPath: spec.forProvider.settings[0].userLabels.env
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.app
+          toFieldPath: spec.forProvider.settings[0].userLabels.app
+  resources:
+    - name: cloudsql-postgres
+      base:
+        apiVersion: sql.gcp.upbound.io/v1beta1
+        kind: DatabaseInstance
+        spec:
+          forProvider:
+            databaseVersion: POSTGRES_16
+            settings:
+              - ipConfiguration:
+                  - ipv4Enabled: false
+                    requireSsl: true
+                backupConfiguration:
+                  - enabled: true
+                    pointInTimeRecoveryEnabled: true
+      patches:
+        - type: PatchSet
+          patchSetName: gcp-labels
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.region
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.storageGb
+          toFieldPath: spec.forProvider.settings[0].diskSize
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.size
+          toFieldPath: spec.forProvider.settings[0].tier
+          transforms:
+            - type: map
+              map:
+                small: db-custom-2-7680
+                medium: db-custom-4-16384
+                large: db-custom-8-32768

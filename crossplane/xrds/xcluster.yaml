@@ -1,0 +1,58 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: CompositeResourceDefinition
+metadata:
+  name: xclusters.platform.ccp.io
+spec:
+  group: platform.ccp.io
+  names:
+    kind: XCluster
+    plural: xclusters
+  claimNames:
+    kind: Cluster
+    plural: clusters
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - parameters
+              properties:
+                parameters:
+                  type: object
+                  required:
+                    - cloud
+                    - region
+                    - size
+                    - owner
+                    - costCenter
+                    - env
+                    - app
+                  properties:
+                    cloud:
+                      type: string
+                      enum: ["aws", "azure", "gcp"]
+                    region:
+                      type: string
+                    size:
+                      type: string
+                      enum: ["small", "medium", "large"]
+                      default: "small"
+                    kubernetesVersion:
+                      type: string
+                      default: "1.31"
+                    owner:
+                      type: string
+                    costCenter:
+                      type: string
+                      pattern: "^cc-[0-9]{4}$"
+                    env:
+                      type: string
+                      enum: ["dev", "stage", "prod"]
+                    app:
+                      type: string

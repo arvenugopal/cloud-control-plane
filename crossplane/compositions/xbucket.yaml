@@ -1,0 +1,167 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xbucket-aws
+  labels:
+    cloud: aws
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ccp.io/v1alpha1
+    kind: XBucket
+  patchSets:
+    - name: aws-tags
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.owner
+          toFieldPath: spec.forProvider.tags.owner
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.costCenter
+          toFieldPath: spec.forProvider.tags.cost_center
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.env
+          toFieldPath: spec.forProvider.tags.env
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.app
+          toFieldPath: spec.forProvider.tags.app
+  resources:
+    - name: s3-bucket
+      base:
+        apiVersion: s3.aws.upbound.io/v1beta1
+        kind: Bucket
+        spec:
+          forProvider: {}
+      patches:
+        - type: PatchSet
+          patchSetName: aws-tags
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.region
+    - name: s3-public-access-block
+      base:
+        apiVersion: s3.aws.upbound.io/v1beta1
+        kind: BucketPublicAccessBlock
+        spec:
+          forProvider:
+            blockPublicAcls: true
+            blockPublicPolicy: true
+            ignorePublicAcls: true
+            restrictPublicBuckets: true
+            bucketSelector:
+              matchControllerRef: true
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.region
+    - name: s3-encryption
+      base:
+        apiVersion: s3.aws.upbound.io/v1beta1
+        kind: BucketServerSideEncryptionConfiguration
+        spec:
+          forProvider:
+            bucketSelector:
+              matchControllerRef: true
+            rule:
+              - applyServerSideEncryptionByDefault:
+                  - sseAlgorithm: aws:kms
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.region
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.kmsKeyId
+          toFieldPath: spec.forProvider.rule[0].applyServerSideEncryptionByDefault[0].kmsMasterKeyId
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xbucket-azure
+  labels:
+    cloud: azure
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ccp.io/v1alpha1
+    kind: XBucket
+  patchSets:
+    - name: azure-tags
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.owner
+          toFieldPath: spec.forProvider.tags.owner
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.costCenter
+          toFieldPath: spec.forProvider.tags.cost_center
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.env
+          toFieldPath: spec.forProvider.tags.env
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.app
+          toFieldPath: spec.forProvider.tags.app
+  resources:
+    - name: azure-storage-account
+      base:
+        apiVersion: storage.azure.upbound.io/v1beta1
+        kind: Account
+        spec:
+          forProvider:
+            accountTier: Standard
+            accountReplicationType: ZRS
+            minTlsVersion: TLS1_2
+            allowNestedItemsToBePublic: false
+            publicNetworkAccessEnabled: false
+            infrastructureEncryptionEnabled: true
+      patches:
+        - type: PatchSet
+          patchSetName: azure-tags
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.location
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.versioning
+          toFieldPath: spec.forProvider.blobProperties[0].versioningEnabled
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xbucket-gcp
+  labels:
+    cloud: gcp
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ccp.io/v1alpha1
+    kind: XBucket
+  patchSets:
+    - name: gcp-labels
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.owner
+          toFieldPath: spec.forProvider.labels.owner
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.costCenter
+          toFieldPath: spec.forProvider.labels.cost_center
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.env
+          toFieldPath: spec.forProvider.labels.env
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.app
+          toFieldPath: spec.forProvider.labels.app
+  resources:
+    - name: gcs-bucket
+      base:
+        apiVersion: storage.gcp.upbound.io/v1beta1
+        kind: Bucket
+        spec:
+          forProvider:
+            uniformBucketLevelAccess: true
+            publicAccessPrevention: enforced
+      patches:
+        - type: PatchSet
+          patchSetName: gcp-labels
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.location
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.versioning
+          toFieldPath: spec.forProvider.versioning[0].enabled
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.kmsKeyId
+          toFieldPath: spec.forProvider.encryption[0].defaultKmsKeyName

@@ -1,0 +1,191 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xcluster-aws
+  labels:
+    cloud: aws
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ccp.io/v1alpha1
+    kind: XCluster
+  patchSets:
+    - name: aws-tags
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.owner
+          toFieldPath: spec.forProvider.tags.owner
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.costCenter
+          toFieldPath: spec.forProvider.tags.cost_center
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.env
+          toFieldPath: spec.forProvider.tags.env
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.app
+          toFieldPath: spec.forProvider.tags.app
+  resources:
+    - name: eks-cluster
+      base:
+        apiVersion: eks.aws.upbound.io/v1beta1
+        kind: Cluster
+        spec:
+          forProvider:
+            vpcConfig:
+              - endpointPrivateAccess: true
+                endpointPublicAccess: false
+      patches:
+        - type: PatchSet
+          patchSetName: aws-tags
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.region
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.kubernetesVersion
+          toFieldPath: spec.forProvider.version
+    - name: eks-nodegroup
+      base:
+        apiVersion: eks.aws.upbound.io/v1beta1
+        kind: NodeGroup
+        spec:
+          forProvider:
+            clusterNameSelector:
+              matchControllerRef: true
+      patches:
+        - type: PatchSet
+          patchSetName: aws-tags
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.region
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.size
+          toFieldPath: spec.forProvider.scalingConfig[0].desiredSize
+          transforms:
+            - type: map
+              map:
+                small: 2
+                medium: 3
+                large: 5
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xcluster-azure
+  labels:
+    cloud: azure
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ccp.io/v1alpha1
+    kind: XCluster
+  patchSets:
+    - name: azure-tags
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.owner
+          toFieldPath: spec.forProvider.tags.owner
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.costCenter
+          toFieldPath: spec.forProvider.tags.cost_center
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.env
+          toFieldPath: spec.forProvider.tags.env
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.app
+          toFieldPath: spec.forProvider.tags.app
+  resources:
+    - name: aks-cluster
+      base:
+        apiVersion: containerservice.azure.upbound.io/v1beta1
+        kind: KubernetesCluster
+        spec:
+          forProvider:
+            privateClusterEnabled: true
+            oidcIssuerEnabled: true
+            workloadIdentityEnabled: true
+            defaultNodePool:
+              - name: core
+      patches:
+        - type: PatchSet
+          patchSetName: azure-tags
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.location
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.kubernetesVersion
+          toFieldPath: spec.forProvider.kubernetesVersion
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.size
+          toFieldPath: spec.forProvider.defaultNodePool[0].nodeCount
+          transforms:
+            - type: map
+              map:
+                small: 2
+                medium: 3
+                large: 4
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xcluster-gcp
+  labels:
+    cloud: gcp
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ccp.io/v1alpha1
+    kind: XCluster
+  patchSets:
+    - name: gcp-labels
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.owner
+          toFieldPath: spec.forProvider.resourceLabels.owner
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.costCenter
+          toFieldPath: spec.forProvider.resourceLabels.cost_center
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.env
+          toFieldPath: spec.forProvider.resourceLabels.env
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.app
+          toFieldPath: spec.forProvider.resourceLabels.app
+  resources:
+    - name: gke-cluster
+      base:
+        apiVersion: container.gcp.upbound.io/v1beta1
+        kind: Cluster
+        spec:
+          forProvider:
+            removeDefaultNodePool: true
+            initialNodeCount: 1
+            privateClusterConfig:
+              - enablePrivateNodes: true
+                enablePrivateEndpoint: true
+      patches:
+        - type: PatchSet
+          patchSetName: gcp-labels
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.location
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.kubernetesVersion
+          toFieldPath: spec.forProvider.minMasterVersion
+    - name: gke-node-pool
+      base:
+        apiVersion: container.gcp.upbound.io/v1beta1
+        kind: NodePool
+        spec:
+          forProvider:
+            clusterSelector:
+              matchControllerRef: true
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.region
+          toFieldPath: spec.forProvider.location
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.parameters.size
+          toFieldPath: spec.forProvider.nodeCount
+          transforms:
+            - type: map
+              map:
+                small: 2
+                medium: 3
+                large: 4

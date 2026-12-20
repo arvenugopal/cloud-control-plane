@@ -1,0 +1,56 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: CompositeResourceDefinition
+metadata:
+  name: xbuckets.platform.ccp.io
+spec:
+  group: platform.ccp.io
+  names:
+    kind: XBucket
+    plural: xbuckets
+  claimNames:
+    kind: Bucket
+    plural: buckets
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - parameters
+              properties:
+                parameters:
+                  type: object
+                  required:
+                    - cloud
+                    - region
+                    - owner
+                    - costCenter
+                    - env
+                    - app
+                  properties:
+                    cloud:
+                      type: string
+                      enum: ["aws", "azure", "gcp"]
+                    region:
+                      type: string
+                    versioning:
+                      type: boolean
+                      default: true
+                    kmsKeyId:
+                      type: string
+                      default: "alias/ccp-platform-cmk"
+                    owner:
+                      type: string
+                    costCenter:
+                      type: string
+                      pattern: "^cc-[0-9]{4}$"
+                    env:
+                      type: string
+                      enum: ["dev", "stage", "prod"]
+                    app:
+                      type: string
