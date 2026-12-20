@@ -26,3 +26,8 @@ output "network_topology" {
     spoke_data_cidr = local.spoke_data_cidr
   }
 }
+
+output "region" {
+  description = "Validated deployment region from the shared contract."
+  value       = var.region
+}

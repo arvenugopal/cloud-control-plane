@@ -113,8 +113,11 @@ def test_no_unused_or_undeclared_terraform_variables() -> None:
     ]
     for tf_dir in tf_dirs:
         body = "".join(p.read_text(encoding="utf-8") for p in tf_dir.glob("*.tf"))
+        non_vars = "".join(
+            p.read_text(encoding="utf-8") for p in tf_dir.glob("*.tf") if p.name != "variables.tf"
+        )
         declared = set(re.findall(r'(?m)^variable\s+"([a-z0-9_]+)"', body))
-        referenced = set(re.findall(r"\bvar\.([a-z0-9_]+)", body))
+        referenced = set(re.findall(r"\bvar\.([a-z0-9_]+)", non_vars))
         missing = referenced - declared
         unused = declared - referenced
         assert not missing, f"{tf_dir}: undeclared var references {missing}"
