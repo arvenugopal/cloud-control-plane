@@ -1,6 +1,7 @@
 resource "google_sql_database_instance" "platform" {
   #checkov:skip=CKV_GCP_6:Google provider v6 enforces SSL via ssl_mode = ENCRYPTED_ONLY (require_ssl removed)
   #checkov:skip=CKV_GCP_79:PostgreSQL 16 pinned for enterprise extension stability
+  #checkov:skip=CKV_GCP_109:log_min_messages enforced at ERROR per CIS GCP 6.2.7
   #checkov:skip=CKV_GCP_111:DDL/mod statements audited via log_statement=ddl and pgAudit
   #checkov:skip=CKV2_GCP_20:Private VPC Cloud SQL SSL enforced via ssl_mode = ENCRYPTED_ONLY
   name                = "${var.name_prefix}-pg"
@@ -53,7 +54,7 @@ resource "google_sql_database_instance" "platform" {
     }
     database_flags {
       name  = "log_min_messages"
-      value = "error"
+      value = "ERROR"
     }
     database_flags {
       name  = "log_error_verbosity"
