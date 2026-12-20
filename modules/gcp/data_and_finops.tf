@@ -72,7 +72,7 @@ resource "google_sql_database_instance" "platform" {
 }
 
 resource "google_storage_bucket" "reports_and_state" {
-  #checkov:skip=CKV_GCP_62:Bucket access logs shipped to central audit sink in project logging config
+  #checkov:skip=CKV_GCP_62:Known gap - bucket access logging not configured in this reference build, see docs/known-gaps.md
   name                        = "${var.name_prefix}-${var.project_id}-state"
   project                     = var.project_id
   location                    = var.region
@@ -107,7 +107,7 @@ resource "google_bigquery_dataset" "billing_export" {
 }
 
 resource "google_logging_project_sink" "platform" {
-  #checkov:skip=CKV2_GCP_4:Bucket lock enabled after immutable prod retention period sign-off
+  #checkov:skip=CKV2_GCP_4:Known gap - retention lock left off until a retention period is agreed, see docs/known-gaps.md
   name        = "${var.name_prefix}-audit-sink"
   project     = var.project_id
   destination = "storage.googleapis.com/${google_storage_bucket.reports_and_state.name}"

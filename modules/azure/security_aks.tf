@@ -17,7 +17,7 @@ resource "azurerm_federated_identity_credential" "ci_oidc" {
 }
 
 resource "azurerm_key_vault" "platform" {
-  #checkov:skip=CKV2_AZURE_32:Private endpoints provisioned in spoke private-link overlay
+  #checkov:skip=CKV2_AZURE_32:Known gap - Key Vault private endpoint not provisioned in this reference build, see docs/known-gaps.md
   name                          = substr(replace("kv${var.name_prefix}", "-", ""), 0, 24)
   location                      = azurerm_resource_group.platform.location
   resource_group_name           = azurerm_resource_group.platform.name
@@ -37,7 +37,7 @@ resource "azurerm_key_vault" "platform" {
 }
 
 resource "azurerm_kubernetes_cluster" "management" {
-  #checkov:skip=CKV_AZURE_117:Platform node OS disk encryption managed via Key Vault disk encryption set in live subscription
+  #checkov:skip=CKV_AZURE_117:Known gap - AKS node disks use platform-managed keys, no disk encryption set yet, see docs/known-gaps.md
   #checkov:skip=CKV_AZURE_171:Uses azurerm v4 automatic_upgrade_channel instead of deprecated automatic_channel_upgrade
   name                              = "aks-${var.name_prefix}"
   location                          = azurerm_resource_group.platform.location
@@ -93,7 +93,7 @@ resource "azurerm_federated_identity_credential" "crossplane" {
 }
 
 resource "azurerm_container_registry" "services" {
-  #checkov:skip=CKV_AZURE_165:Geo-replications enabled per environment overlay
+  #checkov:skip=CKV_AZURE_165:Known gap - ACR geo-replication not configured in this reference build, see docs/known-gaps.md
   #checkov:skip=CKV_AZURE_167:Uses azurerm v4 top-level retention_policy_in_days
   #checkov:skip=CKV_AZURE_233:Zone redundancy enabled in prod via var.env == "prod"
   name                          = lower(replace("acr${var.name_prefix}${substr(sha1(var.name_prefix), 0, 6)}", "-", ""))

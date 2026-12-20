@@ -40,11 +40,11 @@ resource "azurerm_postgresql_flexible_server" "platform" {
 }
 
 resource "azurerm_storage_account" "cost_exports" {
-  #checkov:skip=CKV_AZURE_33:Diagnostic queue logging attached in environment monitoring overlay
+  #checkov:skip=CKV_AZURE_33:Known gap - storage queue logging not configured in this reference build, see docs/known-gaps.md
   #checkov:skip=CKV_AZURE_206:GRS replication enabled in prod; ZRS permitted in dev/stage
-  #checkov:skip=CKV2_AZURE_1:Customer-managed key wrapping attached post Key Vault RBAC propagation
-  #checkov:skip=CKV2_AZURE_18:Customer-managed key wrapping attached post Key Vault RBAC propagation
-  #checkov:skip=CKV2_AZURE_33:Private endpoints bound in spoke private-link overlay
+  #checkov:skip=CKV2_AZURE_1:Known gap - storage uses Microsoft-managed keys, customer-managed key not wired yet, see docs/known-gaps.md
+  #checkov:skip=CKV2_AZURE_18:Known gap - storage uses Microsoft-managed keys, customer-managed key not wired yet, see docs/known-gaps.md
+  #checkov:skip=CKV2_AZURE_33:Known gap - storage private endpoint not provisioned in this reference build, see docs/known-gaps.md
   name                              = lower(replace("stccp${var.env}${substr(sha1(var.name_prefix), 0, 10)}", "-", ""))
   resource_group_name               = azurerm_resource_group.platform.name
   location                          = azurerm_resource_group.platform.location
@@ -77,14 +77,14 @@ resource "azurerm_storage_account" "cost_exports" {
 }
 
 resource "azurerm_storage_container" "cost_exports" {
-  #checkov:skip=CKV2_AZURE_21:Blob read diagnostics forwarded via Storage Account diagnostic setting
+  #checkov:skip=CKV2_AZURE_21:Known gap - no storage diagnostic setting for blob reads in this reference build, see docs/known-gaps.md
   name                  = "cost-exports"
   storage_account_id    = azurerm_storage_account.cost_exports.id
   container_access_type = "private"
 }
 
 resource "azurerm_storage_container" "tfstate" {
-  #checkov:skip=CKV2_AZURE_21:Blob read diagnostics forwarded via Storage Account diagnostic setting
+  #checkov:skip=CKV2_AZURE_21:Known gap - no storage diagnostic setting for blob reads in this reference build, see docs/known-gaps.md
   name                  = "tfstate"
   storage_account_id    = azurerm_storage_account.cost_exports.id
   container_access_type = "private"

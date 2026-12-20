@@ -57,7 +57,7 @@ resource "aws_cloudwatch_log_group" "platform" {
 }
 
 resource "aws_secretsmanager_secret" "finops_db" {
-  #checkov:skip=CKV2_AWS_57:Automatic Lambda rotation attached in environment secrets deployment
+  #checkov:skip=CKV2_AWS_57:Known gap - no rotation Lambda in this reference build, see docs/known-gaps.md
   name                    = "${var.name_prefix}/finops-db-config"
   kms_key_id              = aws_kms_key.platform.arn
   recovery_window_in_days = 30

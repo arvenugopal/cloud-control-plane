@@ -5,7 +5,7 @@ resource "google_kms_key_ring" "platform" {
 }
 
 resource "google_kms_crypto_key" "platform" {
-  #checkov:skip=CKV_GCP_82:KMS key destruction locked via GCP Organization Policy liens in production
+  #checkov:skip=CKV_GCP_82:Known gap - key ring has no destroy lien in this reference build, see docs/known-gaps.md
   name            = "${var.name_prefix}-cmk"
   key_ring        = google_kms_key_ring.platform.id
   rotation_period = "7776000s"
