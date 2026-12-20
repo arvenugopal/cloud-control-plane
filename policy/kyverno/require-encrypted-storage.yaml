@@ -1,0 +1,31 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-encrypted-storage
+  annotations:
+    policies.kyverno.io/title: Require KMS/CMEK Encrypted Storage Classes
+    policies.kyverno.io/category: Data Protection
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      PersistentVolumeClaims must reference an approved encrypted StorageClass across AWS, Azure, or GCP
+      and carry explicit encryption attestation metadata.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: validate-pvc-encrypted-storageclass
+      match:
+        any:
+          - resources:
+              kinds:
+                - PersistentVolumeClaim
+      validate:
+        message: >-
+          PVC must use an encrypted StorageClass (encrypted-gp3, managed-csi-encrypted, or standard-rwo-cmek)
+          and annotation cloud-control-plane.io/encrypted: "true".
+        pattern:
+          metadata:
+            annotations:
+              cloud-control-plane.io/encrypted: "true"
+          spec:
+            storageClassName: "encrypted-gp3 | managed-csi-encrypted | standard-rwo-cmek"

@@ -1,0 +1,39 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-standard-labels
+  annotations:
+    policies.kyverno.io/title: Require Cloud Control Plane Labels
+    policies.kyverno.io/category: Governance
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Workloads must declare owner, cost_center, env, and app labels for FinOps attribution
+      and multi-cloud inventory ownership tracking.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: check-workload-labels
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+                - Deployment
+                - StatefulSet
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kyverno
+                - crossplane-system
+      validate:
+        message: "Labels 'owner', 'cost_center', 'env', and 'app' are required on all workloads."
+        pattern:
+          metadata:
+            labels:
+              owner: "?*"
+              cost_center: "?*"
+              env: "?*"
+              app: "?*"

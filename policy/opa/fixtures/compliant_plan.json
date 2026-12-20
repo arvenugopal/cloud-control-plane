@@ -1,0 +1,56 @@
+{
+  "format_version": "1.2",
+  "variables": {
+    "region": {
+      "value": "ap-southeast-1"
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "module.landing_zone.aws_s3_bucket.reports",
+      "type": "aws_s3_bucket",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "bucket": "ccp-dev-reports-001",
+          "tags": {
+            "owner": "platform-core",
+            "cost_center": "cc-1001",
+            "env": "dev",
+            "app": "cloud-control-plane"
+          }
+        }
+      }
+    },
+    {
+      "address": "module.landing_zone.aws_s3_bucket_public_access_block.reports",
+      "type": "aws_s3_bucket_public_access_block",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": true
+        }
+      }
+    },
+    {
+      "address": "module.landing_zone.aws_db_instance.inventory",
+      "type": "aws_db_instance",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "storage_encrypted": true,
+          "publicly_accessible": false,
+          "tags": {
+            "owner": "platform-core",
+            "cost_center": "cc-1001",
+            "env": "dev",
+            "app": "inventory"
+          }
+        }
+      }
+    }
+  ]
+}

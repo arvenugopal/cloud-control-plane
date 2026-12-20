@@ -1,0 +1,47 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: cloud-control-plane-kyverno-tests
+policies:
+  - ../require-labels.yaml
+  - ../disallow-privileged.yaml
+  - ../require-encrypted-storage.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-standard-labels
+    rule: check-workload-labels
+    resources:
+      - compliant-pod
+    kind: Pod
+    result: pass
+  - policy: require-standard-labels
+    rule: check-workload-labels
+    resources:
+      - unlabelled-privileged-pod
+    kind: Pod
+    result: fail
+  - policy: disallow-privileged-workloads
+    rule: disallow-privileged-containers
+    resources:
+      - compliant-pod
+    kind: Pod
+    result: pass
+  - policy: disallow-privileged-workloads
+    rule: disallow-privileged-containers
+    resources:
+      - unlabelled-privileged-pod
+    kind: Pod
+    result: fail
+  - policy: require-encrypted-storage
+    rule: validate-pvc-encrypted-storageclass
+    resources:
+      - compliant-pvc
+    kind: PersistentVolumeClaim
+    result: pass
+  - policy: require-encrypted-storage
+    rule: validate-pvc-encrypted-storageclass
+    resources:
+      - unencrypted-pvc
+    kind: PersistentVolumeClaim
+    result: fail

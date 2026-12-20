@@ -1,0 +1,53 @@
+{
+  "format_version": "1.2",
+  "variables": {
+    "region": {
+      "value": "us-west-9"
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "module.unsafe.aws_s3_bucket_public_access_block.public_bucket",
+      "type": "aws_s3_bucket_public_access_block",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "block_public_acls": false,
+          "block_public_policy": false,
+          "ignore_public_acls": false,
+          "restrict_public_buckets": false
+        }
+      }
+    },
+    {
+      "address": "module.unsafe.aws_db_instance.unencrypted",
+      "type": "aws_db_instance",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "storage_encrypted": false,
+          "publicly_accessible": true,
+          "tags": {
+            "owner": "payments-core",
+            "env": "dev"
+          }
+        }
+      }
+    },
+    {
+      "address": "module.unsafe.google_storage_bucket.unprotected",
+      "type": "google_storage_bucket",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "location": "antarctica-south1",
+          "public_access_prevention": "inherited",
+          "encryption": [],
+          "labels": {
+            "owner": "payments-core"
+          }
+        }
+      }
+    }
+  ]
+}

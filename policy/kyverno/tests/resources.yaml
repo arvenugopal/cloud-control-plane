@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: compliant-pod
+  namespace: team-payments
+  labels:
+    owner: payments-core
+    cost_center: cc-4210
+    env: prod
+    app: ledger-worker
+spec:
+  hostPID: false
+  hostIPC: false
+  hostNetwork: false
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: worker
+      image: ghcr.io/arvenugopal/cloud-control-plane/inventory:v0.1.0
+      securityContext:
+        privileged: false
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unlabelled-privileged-pod
+  namespace: team-payments
+  labels:
+    app: legacy-debug
+spec:
+  hostNetwork: true
+  containers:
+    - name: root-shell
+      image: ghcr.io/arvenugopal/cloud-control-plane/inventory:v0.1.0
+      securityContext:
+        privileged: true
+        allowPrivilegeEscalation: true
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: compliant-pvc
+  namespace: team-payments
+  annotations:
+    cloud-control-plane.io/encrypted: "true"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: encrypted-gp3
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: unencrypted-pvc
+  namespace: team-payments
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: gp2
+  resources:
+    requests:
+      storage: 10Gi
