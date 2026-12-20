@@ -40,18 +40,18 @@ resource "azurerm_postgresql_flexible_server" "platform" {
 resource "azurerm_storage_account" "cost_exports" {
   #checkov:skip=CKV2_AZURE_1:Customer-managed key wrapping attached post Key Vault RBAC propagation
   #checkov:skip=CKV2_AZURE_18:Customer-managed key wrapping attached post Key Vault RBAC propagation
-  name                             = lower(replace("stccp${var.env}${substr(sha1(var.name_prefix), 0, 10)}", "-", ""))
-  resource_group_name              = azurerm_resource_group.platform.name
-  location                         = azurerm_resource_group.platform.location
-  account_tier                     = "Standard"
-  account_replication_type         = var.env == "prod" ? "GRS" : "ZRS"
-  min_tls_version                  = "TLS1_2"
-  https_traffic_only_enabled       = true
-  allow_nested_items_to_be_public  = false
-  public_network_access_enabled    = false
+  name                              = lower(replace("stccp${var.env}${substr(sha1(var.name_prefix), 0, 10)}", "-", ""))
+  resource_group_name               = azurerm_resource_group.platform.name
+  location                          = azurerm_resource_group.platform.location
+  account_tier                      = "Standard"
+  account_replication_type          = var.env == "prod" ? "GRS" : "ZRS"
+  min_tls_version                   = "TLS1_2"
+  https_traffic_only_enabled        = true
+  allow_nested_items_to_be_public   = false
+  public_network_access_enabled     = false
   infrastructure_encryption_enabled = true
-  shared_access_key_enabled        = false
-  default_to_oauth_authentication  = true
+  shared_access_key_enabled         = false
+  default_to_oauth_authentication   = true
 
   blob_properties {
     versioning_enabled = true

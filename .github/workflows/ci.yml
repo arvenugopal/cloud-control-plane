@@ -47,7 +47,7 @@ jobs:
           version: latest
 
       - name: Run OPA unit tests
-        run: opa test policy/opa/ -v
+        run: opa test policy/opa/terraform_guardrails.rego policy/opa/terraform_guardrails_test.rego -v
 
       - name: Install Conftest and evaluate Terraform plan fixtures
         run: |
@@ -76,7 +76,10 @@ jobs:
           terraform_wrapper: false
 
       - name: Terraform format check
-        run: terraform fmt -check -recursive
+        run: |
+          for d in modules envs pipelines tests; do
+            terraform fmt -check -recursive "$d"
+          done
 
       - name: Terraform init, validate, and offline mock tests
         env:

@@ -101,7 +101,7 @@ resource "aws_iam_role" "codebuild_stage" {
 
 data "aws_iam_policy_document" "codebuild_base" {
   statement {
-    actions = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
+    actions   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
     resources = [
       "arn:aws:logs:${var.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/codebuild/ccp-${var.env}-*:*",
     ]

@@ -87,8 +87,8 @@ def test_terraform_security_controls_and_hcl_brace_balance() -> None:
         p.read_text(encoding="utf-8") for p in (REPO_ROOT / "modules/azure").glob("*.tf")
     )
     assert "private_cluster_enabled           = true" in azure_text
-    assert 'min_tls_version                  = "TLS1_2"' in azure_text
-    assert "allow_nested_items_to_be_public  = false" in azure_text
+    assert re.search(r'min_tls_version\s+=\s+"TLS1_2"', azure_text)
+    assert re.search(r"allow_nested_items_to_be_public\s+=\s+false", azure_text)
     assert "public_network_access_enabled = false" in azure_text
 
     gcp_text = "".join(

@@ -12,7 +12,7 @@ data "aws_iam_policy_document" "kms" {
   }
 
   statement {
-    sid = "AllowCloudWatchLogsEncryption"
+    sid     = "AllowCloudWatchLogsEncryption"
     actions = [
       "kms:Encrypt*",
       "kms:Decrypt*",
