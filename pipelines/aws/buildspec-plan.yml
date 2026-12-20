@@ -1,15 +1,27 @@
 version: 0.2
 
+env:
+  # The digest leaves this stage as a pipeline variable (PlanVars.PLAN_SHA256), not only as a
+  # file next to the plan. The approver sees it and Apply checks the plan against it, so a plan
+  # swapped in the artifact bucket after approval is refused.
+  exported-variables:
+    - PLAN_SHA256
+
 phases:
+  install:
+    commands:
+      - bash pipelines/aws/install-tools.sh terraform conftest
   build:
     commands:
       - TARGET_ENV="${TARGET_ENV:-envs/aws/dev}"
-      - terraform -chdir="${TARGET_ENV}" init -input=false
+      - bash pipelines/aws/tf-init.sh "${TARGET_ENV}"
       - terraform -chdir="${TARGET_ENV}" plan -input=false -no-color -out="${CODEBUILD_SRC_DIR}/tfplan.bin"
-      - sha256sum "${CODEBUILD_SRC_DIR}/tfplan.bin" > "${CODEBUILD_SRC_DIR}/tfplan.sha256"
+      - terraform -chdir="${TARGET_ENV}" show -json "${CODEBUILD_SRC_DIR}/tfplan.bin" > "${CODEBUILD_SRC_DIR}/tfplan.json"
+      - conftest test "${CODEBUILD_SRC_DIR}/tfplan.json" -p policy/opa/
       - terraform -chdir="${TARGET_ENV}" show -no-color "${CODEBUILD_SRC_DIR}/tfplan.bin" > "${CODEBUILD_SRC_DIR}/tfplan.summary.txt"
-      - echo "APPROVED PLAN SHA-256 DIGEST:"
-      - cat "${CODEBUILD_SRC_DIR}/tfplan.sha256"
+      - PLAN_SHA256="$(sha256sum "${CODEBUILD_SRC_DIR}/tfplan.bin" | awk '{print $1}')"
+      - echo "${PLAN_SHA256}  tfplan.bin" > "${CODEBUILD_SRC_DIR}/tfplan.sha256"
+      - echo "Plan SHA-256 to approve - ${PLAN_SHA256}"
 
 artifacts:
   files:

@@ -32,3 +32,21 @@ variable "tags" {
     app         = "cloud-control-plane"
   }
 }
+
+variable "tf_state_bucket" {
+  description = "Existing S3 bucket holding Terraform state for envs/aws/*."
+  type        = string
+  default     = "ccp-dev-tfstate"
+}
+
+variable "tf_lock_table" {
+  description = "Existing DynamoDB table used for Terraform state locking."
+  type        = string
+  default     = "ccp-dev-tflock"
+}
+
+variable "apply_policy_arns" {
+  description = "Reviewed, scoped IAM policy ARNs for the Apply stage role. Empty means Apply can change nothing."
+  type        = list(string)
+  default     = []
+}

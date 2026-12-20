@@ -1,10 +1,15 @@
 version: 0.2
 
 phases:
+  install:
+    commands:
+      - bash pipelines/aws/install-tools.sh terraform
   build:
     commands:
       - TARGET_ENV="${TARGET_ENV:-envs/aws/dev}"
-      - PLAN_DIR="${CODEBUILD_SRC_DIR_PlanArtifact:-.}"
-      - bash pipelines/common/verify_plan_hash.sh "${PLAN_DIR}/tfplan.bin" "${PLAN_DIR}/tfplan.sha256"
-      - terraform -chdir="${TARGET_ENV}" init -input=false
+      - PLAN_DIR="${CODEBUILD_SRC_DIR_PlanArtifact:?PlanArtifact secondary source missing}"
+      # APPROVED_PLAN_SHA256 is injected by CodePipeline from PlanVars.PLAN_SHA256, the value the
+      # approver saw. The tfplan.sha256 file in the artifact is never trusted for this check.
+      - bash pipelines/common/verify_plan_hash.sh "${PLAN_DIR}/tfplan.bin" "${APPROVED_PLAN_SHA256:?APPROVED_PLAN_SHA256 not set by the pipeline}"
+      - bash pipelines/aws/tf-init.sh "${TARGET_ENV}"
       - terraform -chdir="${TARGET_ENV}" apply -input=false -auto-approve "${PLAN_DIR}/tfplan.bin"

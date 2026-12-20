@@ -1,11 +1,13 @@
 version: 0.2
 
 phases:
+  install:
+    commands:
+      - bash pipelines/aws/install-tools.sh terraform tflint checkov
   build:
     commands:
-      - terraform fmt -check -recursive modules envs
-      - for dir in envs/aws/dev envs/aws/stage envs/aws/prod; do terraform -chdir="$dir" init -backend=false && terraform -chdir="$dir" validate; done
-      - tflint --init && tflint --recursive modules envs/aws
-      - checkov -d envs/aws --framework terraform
-      - terraform -chdir=envs/aws/dev plan -out=validate.tfplan && terraform -chdir=envs/aws/dev show -json validate.tfplan > validate_plan.json
-      - conftest test validate_plan.json -p policy/opa/
+      - terraform fmt -check -recursive modules
+      - terraform fmt -check -recursive envs
+      - for dir in envs/aws/dev envs/aws/stage envs/aws/prod; do terraform -chdir="$dir" init -backend=false -input=false && terraform -chdir="$dir" validate; done
+      - tflint --init && tflint --config="$(pwd)/.tflint.hcl" --chdir=envs/aws --recursive
+      - checkov -d envs/aws -d modules/aws --framework terraform --compact --quiet

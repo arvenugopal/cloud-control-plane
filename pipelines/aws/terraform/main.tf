@@ -116,6 +116,21 @@ data "aws_iam_policy_document" "codebuild_base" {
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [aws_kms_key.pipeline.arn]
   }
+  statement {
+    sid       = "TerraformStateBucketList"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::${var.tf_state_bucket}"]
+  }
+  statement {
+    sid       = "TerraformStateObjects"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["arn:aws:s3:::${var.tf_state_bucket}/envs/aws/*"]
+  }
+  statement {
+    sid       = "TerraformStateLock"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:DescribeTable"]
+    resources = ["arn:aws:dynamodb:${var.region}:${data.aws_caller_identity.current.account_id}:table/${var.tf_lock_table}"]
+  }
 }
 
 resource "aws_iam_role_policy" "codebuild_stage" {
@@ -123,6 +138,21 @@ resource "aws_iam_role_policy" "codebuild_stage" {
   name     = "ccp-${var.env}-cb-${each.key}-policy"
   role     = aws_iam_role.codebuild_stage[each.key].id
   policy   = data.aws_iam_policy_document.codebuild_base.json
+}
+
+# Validate, Plan and Verify only read the estate. Apply gets the reviewed deploy policies passed in
+# apply_policy_arns and nothing else, so it fails closed until those policies exist.
+locals {
+  stage_policy_attachments = merge(
+    { for s in ["validate", "plan", "verify"] : "${s}-readonly" => { stage = s, arn = "arn:aws:iam::aws:policy/ReadOnlyAccess" } },
+    { for i, arn in var.apply_policy_arns : "apply-${i}" => { stage = "apply", arn = arn } }
+  )
+}
+
+resource "aws_iam_role_policy_attachment" "codebuild_stage" {
+  for_each   = local.stage_policy_attachments
+  role       = aws_iam_role.codebuild_stage[each.value.stage].name
+  policy_arn = each.value.arn
 }
 
 resource "aws_codebuild_project" "stage" {
@@ -145,6 +175,16 @@ resource "aws_codebuild_project" "stage" {
     environment_variable {
       name  = "TARGET_ENV"
       value = "envs/aws/${var.env}"
+    }
+
+    environment_variable {
+      name  = "TF_STATE_BUCKET"
+      value = var.tf_state_bucket
+    }
+
+    environment_variable {
+      name  = "TF_LOCK_TABLE"
+      value = var.tf_lock_table
     }
   }
 
@@ -253,6 +293,7 @@ resource "aws_codepipeline" "infra" {
       provider         = "CodeBuild"
       input_artifacts  = ["SourceArtifact"]
       output_artifacts = ["PlanArtifact"]
+      namespace        = "PlanVars"
       version          = "1"
       configuration = {
         ProjectName = aws_codebuild_project.stage["plan"].name
@@ -269,7 +310,7 @@ resource "aws_codepipeline" "infra" {
       provider = "Manual"
       version  = "1"
       configuration = {
-        CustomData = "Inspect tfplan.summary.txt and tfplan.sha256 from PlanArtifact before approving apply."
+        CustomData = "Review tfplan.summary.txt in PlanArtifact. Approving authorises exactly the plan with SHA-256 #{PlanVars.PLAN_SHA256}; Apply refuses any other plan file."
       }
     }
   }
@@ -286,6 +327,12 @@ resource "aws_codepipeline" "infra" {
       configuration = {
         ProjectName   = aws_codebuild_project.stage["apply"].name
         PrimarySource = "SourceArtifact"
+
+        EnvironmentVariables = jsonencode([{
+          name  = "APPROVED_PLAN_SHA256"
+          value = "#{PlanVars.PLAN_SHA256}"
+          type  = "PLAINTEXT"
+        }])
       }
     }
   }

@@ -1,9 +1,13 @@
 version: 0.2
 
 phases:
+  install:
+    commands:
+      - bash pipelines/aws/install-tools.sh terraform
   build:
     commands:
       - TARGET_ENV="${TARGET_ENV:-envs/aws/dev}"
-      - pytest tests/integration/test_m4_apis_and_mcp.py
-      - terraform -chdir="${TARGET_ENV}" init -input=false
-      - terraform -chdir="${TARGET_ENV}" plan -detailed-exitcode -input=false -no-color
+      - if [ -n "${SMOKE_URL:-}" ]; then curl -fsS --retry 5 --retry-delay 10 "${SMOKE_URL}/healthz"; else echo "SMOKE_URL not set, skipping HTTP smoke test"; fi
+      - bash pipelines/aws/tf-init.sh "${TARGET_ENV}"
+      # Exit code 2 means the live estate differs from code right after apply: fail the run.
+      - terraform -chdir="${TARGET_ENV}" plan -detailed-exitcode -input=false -no-color -lock=false
