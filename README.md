@@ -89,8 +89,8 @@ flowchart TB
 | **Source** | GitHub via AWS CodeConnections | GitHub / Azure Repos | GitHub via 2nd-gen Cloud Build repo |
 | **Validate** | CodeBuild (`fmt`, `validate`, `tflint`, `checkov`, `conftest`) | Azure Pipelines template stage | Cloud Build (`cloudbuild-validate.yaml`) |
 | **Plan & Hash** | Save `tfplan.bin` + `tfplan.sha256` to S3 | Publish `tfplan-<env>` + digest artifact | Save `tfplan.bin` + digest to versioned GCS |
-| **Approval & Apply** | CodePipeline Manual Approval $\rightarrow$ `verify_plan_hash.sh` | Environment checks (`stage`, `prod`) $\rightarrow$ `verify_plan_hash.sh` | Approval trigger / Cloud Deploy `requireApproval` $\rightarrow$ `verify_plan_hash.sh` |
-| **Services Deploy** | ECR (Trivy + cosign) $\rightarrow$ Helm on EKS | ACR (Trivy + cosign) $\rightarrow$ Helm on AKS | Artifact Registry $\rightarrow$ Cloud Deploy + Skaffold on GKE |
+| **Approval & Apply** | CodePipeline Manual Approval → `verify_plan_hash.sh` | Environment checks (`stage`, `prod`) → `verify_plan_hash.sh` | Approval trigger / Cloud Deploy `requireApproval` → `verify_plan_hash.sh` |
+| **Services Deploy** | ECR (Trivy + cosign) → Helm on EKS | ACR (Trivy + cosign) → Helm on AKS | Artifact Registry → Cloud Deploy + Skaffold on GKE |
 
 ---
 
@@ -107,4 +107,4 @@ flowchart TB
 
 ## Community & Contributing
 
-Licensed under **Apache License 2.0** ([`LICENSE`](LICENSE)). See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and the starter issues list in [`docs/good-first-issues.md`](docs/good-first-issues.md). All fixtures use sample synthetic data only.
+Licensed under **Apache License 2.0** ([`LICENSE`](LICENSE)). See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and the starter issues list in [`docs/good-first-issues.md`](docs/good-first-issues.md). All fixtures use sample synthetic data only. Controls not yet built are listed in [`docs/known-gaps.md`](docs/known-gaps.md).
