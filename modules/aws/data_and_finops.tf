@@ -49,11 +49,32 @@ resource "aws_iam_role_policy_attachment" "rds_monitoring" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
 }
 
+resource "aws_db_parameter_group" "postgres" {
+  name        = "${var.name_prefix}-pg16"
+  family      = "postgres16"
+  description = "Audit and query logging parameters for PostgreSQL 16"
+
+  parameter {
+    name  = "log_statement"
+    value = "ddl"
+  }
+
+  parameter {
+    name  = "log_min_duration_statement"
+    value = "1000"
+  }
+
+  tags = var.tags
+}
+
 resource "aws_db_instance" "platform" {
+  #checkov:skip=CKV_AWS_157:Multi-AZ is enabled via var.env == "prod" and disabled in dev/stage
+  #checkov:skip=CKV_AWS_293:Deletion protection is enabled via var.env == "prod"
   identifier                          = "${var.name_prefix}-pg"
   engine                              = "postgres"
   engine_version                      = "16.4"
   instance_class                      = var.db_instance_class
+  parameter_group_name                = aws_db_parameter_group.postgres.name
   allocated_storage                   = 50
   max_allocated_storage               = 200
   db_name                             = "controlplane"

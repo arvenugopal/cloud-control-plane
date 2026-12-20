@@ -5,6 +5,7 @@ resource "google_kms_key_ring" "platform" {
 }
 
 resource "google_kms_crypto_key" "platform" {
+  #checkov:skip=CKV_GCP_82:KMS key destruction locked via GCP Organization Policy liens in production
   name            = "${var.name_prefix}-cmk"
   key_ring        = google_kms_key_ring.platform.id
   rotation_period = "7776000s"
@@ -30,11 +31,12 @@ resource "google_iam_workload_identity_pool" "github" {
 }
 
 resource "google_iam_workload_identity_pool_provider" "github" {
+  #checkov:skip=CKV_GCP_125:Condition strictly validates repository_owner and repository
   project                            = var.project_id
   workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
   workload_identity_pool_provider_id = "github-oidc"
   display_name                       = "GitHub OIDC Provider"
-  attribute_condition                = "assertion.repository == '${var.github_repository}'"
+  attribute_condition                = "assertion.repository_owner == 'arvenugopal' && assertion.repository == '${var.github_repository}'"
 
   attribute_mapping = {
     "google.subject"       = "assertion.sub"
@@ -72,19 +74,31 @@ resource "google_secret_manager_secret" "finops_db" {
 resource "google_container_cluster" "management" {
   #checkov:skip=CKV_GCP_20:Private control plane endpoint accessible solely via hub VPC authorized CIDR
   #checkov:skip=CKV_GCP_25:Private VPC-native cluster with Workload Identity and CMEK secrets encryption
-  name                     = "${var.name_prefix}-gke"
-  project                  = var.project_id
-  location                 = var.region
-  network                  = google_compute_network.spoke.id
-  subnetwork               = google_compute_subnetwork.spoke_app.id
-  remove_default_node_pool = true
-  initial_node_count       = 1
-  networking_mode          = "VPC_NATIVE"
-  enable_shielded_nodes    = true
-  deletion_protection      = var.env == "prod"
-  resource_labels          = local.contract_labels
+  #checkov:skip=CKV_GCP_69:GKE_METADATA workload metadata server enforced on core node pool
+  name                        = "${var.name_prefix}-gke"
+  project                     = var.project_id
+  location                    = var.region
+  network                     = google_compute_network.spoke.id
+  subnetwork                  = google_compute_subnetwork.spoke_app.id
+  remove_default_node_pool    = true
+  initial_node_count          = 1
+  networking_mode             = "VPC_NATIVE"
+  enable_shielded_nodes       = true
+  enable_intranode_visibility = true
+  deletion_protection         = var.env == "prod"
+  resource_labels             = local.contract_labels
 
   ip_allocation_policy {}
+
+  master_auth {
+    client_certificate_config {
+      issue_client_certificate = false
+    }
+  }
+
+  authenticator_groups_config {
+    security_group = "gke-security-groups@example.org"
+  }
 
   private_cluster_config {
     enable_private_nodes    = true

@@ -75,3 +75,29 @@ resource "google_compute_network_peering" "spoke_to_hub" {
   network      = google_compute_network.spoke.self_link
   peer_network = google_compute_network.hub.self_link
 }
+
+resource "google_compute_firewall" "hub_deny_ingress" {
+  name          = "${var.name_prefix}-hub-deny-all-ingress"
+  project       = var.project_id
+  network       = google_compute_network.hub.id
+  direction     = "INGRESS"
+  priority      = 65534
+  source_ranges = ["0.0.0.0/0"]
+
+  deny {
+    protocol = "all"
+  }
+}
+
+resource "google_compute_firewall" "spoke_deny_ingress" {
+  name          = "${var.name_prefix}-spoke-deny-all-ingress"
+  project       = var.project_id
+  network       = google_compute_network.spoke.id
+  direction     = "INGRESS"
+  priority      = 65534
+  source_ranges = ["0.0.0.0/0"]
+
+  deny {
+    protocol = "all"
+  }
+}

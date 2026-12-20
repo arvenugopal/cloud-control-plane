@@ -92,8 +92,18 @@ resource "azurerm_network_security_group" "private" {
   }
 }
 
+resource "azurerm_subnet_network_security_group_association" "hub_private" {
+  subnet_id                 = azurerm_subnet.hub_private.id
+  network_security_group_id = azurerm_network_security_group.private.id
+}
+
 resource "azurerm_subnet_network_security_group_association" "spoke_app" {
   subnet_id                 = azurerm_subnet.spoke_app.id
+  network_security_group_id = azurerm_network_security_group.private.id
+}
+
+resource "azurerm_subnet_network_security_group_association" "spoke_data" {
+  subnet_id                 = azurerm_subnet.spoke_data.id
   network_security_group_id = azurerm_network_security_group.private.id
 }
 

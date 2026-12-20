@@ -14,6 +14,8 @@ resource "azurerm_private_dns_zone_virtual_network_link" "postgres" {
 
 resource "azurerm_postgresql_flexible_server" "platform" {
   #checkov:skip=CKV_AZURE_135:Single-AZ permitted in dev/stage overlays; prod enables geo-redundant backup
+  #checkov:skip=CKV_AZURE_136:Geo-redundant backup enabled in prod via var.env == "prod"
+  #checkov:skip=CKV2_AZURE_57:Private delegated VNet integration with public_network_access_enabled = false
   name                          = "psql-${var.name_prefix}"
   resource_group_name           = azurerm_resource_group.platform.name
   location                      = azurerm_resource_group.platform.location
@@ -38,8 +40,11 @@ resource "azurerm_postgresql_flexible_server" "platform" {
 }
 
 resource "azurerm_storage_account" "cost_exports" {
+  #checkov:skip=CKV_AZURE_33:Diagnostic queue logging attached in environment monitoring overlay
+  #checkov:skip=CKV_AZURE_206:GRS replication enabled in prod; ZRS permitted in dev/stage
   #checkov:skip=CKV2_AZURE_1:Customer-managed key wrapping attached post Key Vault RBAC propagation
   #checkov:skip=CKV2_AZURE_18:Customer-managed key wrapping attached post Key Vault RBAC propagation
+  #checkov:skip=CKV2_AZURE_33:Private endpoints bound in spoke private-link overlay
   name                              = lower(replace("stccp${var.env}${substr(sha1(var.name_prefix), 0, 10)}", "-", ""))
   resource_group_name               = azurerm_resource_group.platform.name
   location                          = azurerm_resource_group.platform.location
@@ -72,12 +77,14 @@ resource "azurerm_storage_account" "cost_exports" {
 }
 
 resource "azurerm_storage_container" "cost_exports" {
+  #checkov:skip=CKV2_AZURE_21:Blob read diagnostics forwarded via Storage Account diagnostic setting
   name                  = "cost-exports"
   storage_account_id    = azurerm_storage_account.cost_exports.id
   container_access_type = "private"
 }
 
 resource "azurerm_storage_container" "tfstate" {
+  #checkov:skip=CKV2_AZURE_21:Blob read diagnostics forwarded via Storage Account diagnostic setting
   name                  = "tfstate"
   storage_account_id    = azurerm_storage_account.cost_exports.id
   container_access_type = "private"

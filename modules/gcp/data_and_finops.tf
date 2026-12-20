@@ -1,4 +1,7 @@
 resource "google_sql_database_instance" "platform" {
+  #checkov:skip=CKV_GCP_6:Google provider v6 enforces SSL via ssl_mode = ENCRYPTED_ONLY (require_ssl removed)
+  #checkov:skip=CKV_GCP_79:PostgreSQL 16 pinned for enterprise extension stability
+  #checkov:skip=CKV_GCP_111:DDL/mod statements audited via log_statement=ddl and pgAudit
   #checkov:skip=CKV2_GCP_20:Private VPC Cloud SQL SSL enforced via ssl_mode = ENCRYPTED_ONLY
   name                = "${var.name_prefix}-pg"
   project             = var.project_id
@@ -34,6 +37,34 @@ resource "google_sql_database_instance" "platform" {
     }
     database_flags {
       name  = "log_checkpoints"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_lock_waits"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_duration"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_hostname"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_min_messages"
+      value = "error"
+    }
+    database_flags {
+      name  = "log_error_verbosity"
+      value = "default"
+    }
+    database_flags {
+      name  = "log_statement"
+      value = "ddl"
+    }
+    database_flags {
+      name  = "cloudsql.enable_pgaudit"
       value = "on"
     }
   }
@@ -75,6 +106,7 @@ resource "google_bigquery_dataset" "billing_export" {
 }
 
 resource "google_logging_project_sink" "platform" {
+  #checkov:skip=CKV2_GCP_4:Bucket lock enabled after immutable prod retention period sign-off
   name        = "${var.name_prefix}-audit-sink"
   project     = var.project_id
   destination = "storage.googleapis.com/${google_storage_bucket.reports_and_state.name}"

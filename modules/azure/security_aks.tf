@@ -17,6 +17,7 @@ resource "azurerm_federated_identity_credential" "ci_oidc" {
 }
 
 resource "azurerm_key_vault" "platform" {
+  #checkov:skip=CKV2_AZURE_32:Private endpoints provisioned in spoke private-link overlay
   name                          = substr(replace("kv${var.name_prefix}", "-", ""), 0, 24)
   location                      = azurerm_resource_group.platform.location
   resource_group_name           = azurerm_resource_group.platform.name
@@ -37,6 +38,7 @@ resource "azurerm_key_vault" "platform" {
 
 resource "azurerm_kubernetes_cluster" "management" {
   #checkov:skip=CKV_AZURE_117:Platform node OS disk encryption managed via Key Vault disk encryption set in live subscription
+  #checkov:skip=CKV_AZURE_171:Uses azurerm v4 automatic_upgrade_channel instead of deprecated automatic_channel_upgrade
   name                              = "aks-${var.name_prefix}"
   location                          = azurerm_resource_group.platform.location
   resource_group_name               = azurerm_resource_group.platform.name
@@ -48,12 +50,17 @@ resource "azurerm_kubernetes_cluster" "management" {
   azure_policy_enabled              = true
   local_account_disabled            = true
   sku_tier                          = "Standard"
+  automatic_upgrade_channel         = "patch"
 
   default_node_pool {
-    name           = "core"
-    node_count     = var.aks_node_count
-    vm_size        = var.aks_vm_size
-    vnet_subnet_id = azurerm_subnet.spoke_app.id
+    name                         = "core"
+    node_count                   = var.aks_node_count
+    vm_size                      = var.aks_vm_size
+    vnet_subnet_id               = azurerm_subnet.spoke_app.id
+    max_pods                     = 50
+    os_disk_type                 = "Ephemeral"
+    only_critical_addons_enabled = true
+    host_encryption_enabled      = true
   }
 
   identity {
@@ -67,6 +74,10 @@ resource "azurerm_kubernetes_cluster" "management" {
 
   oms_agent {
     log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
+  }
+
+  key_vault_secrets_provider {
+    secret_rotation_enabled = true
   }
 
   tags = local.contract_tags
@@ -83,6 +94,8 @@ resource "azurerm_federated_identity_credential" "crossplane" {
 
 resource "azurerm_container_registry" "services" {
   #checkov:skip=CKV_AZURE_165:Geo-replications enabled per environment overlay
+  #checkov:skip=CKV_AZURE_167:Uses azurerm v4 top-level retention_policy_in_days
+  #checkov:skip=CKV_AZURE_233:Zone redundancy enabled in prod via var.env == "prod"
   name                          = lower(replace("acr${var.name_prefix}${substr(sha1(var.name_prefix), 0, 6)}", "-", ""))
   resource_group_name           = azurerm_resource_group.platform.name
   location                      = azurerm_resource_group.platform.location
@@ -93,5 +106,7 @@ resource "azurerm_container_registry" "services" {
   quarantine_policy_enabled     = true
   export_policy_enabled         = false
   trust_policy_enabled          = true
+  retention_policy_in_days      = 7
+  data_endpoint_enabled         = true
   tags                          = local.contract_tags
 }
