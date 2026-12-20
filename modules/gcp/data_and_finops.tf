@@ -54,7 +54,7 @@ resource "google_sql_database_instance" "platform" {
     }
     database_flags {
       name  = "log_min_messages"
-      value = "ERROR"
+      value = "error"
     }
     database_flags {
       name  = "log_error_verbosity"
