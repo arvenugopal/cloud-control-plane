@@ -1,6 +1,9 @@
 data "aws_caller_identity" "current" {}
 
 data "aws_iam_policy_document" "kms" {
+  #checkov:skip=CKV_AWS_109:KMS key policies scope permissions to the key itself using resources = [*]
+  #checkov:skip=CKV_AWS_111:KMS key policies scope root administration to the key itself
+  #checkov:skip=CKV_AWS_356:AWS KMS key policy specification requires resources = [*] referencing self
   statement {
     sid     = "EnableRootAdministration"
     actions = ["kms:*"]

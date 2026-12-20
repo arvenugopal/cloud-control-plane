@@ -3,33 +3,39 @@ terraform {
 }
 
 variable "region" {
-  type    = string
-  default = "ap-southeast-1"
+  description = "Region passed to common contract module."
+  type        = string
+  default     = "ap-southeast-1"
 }
 
 variable "cidr" {
-  type    = string
-  default = "10.40.0.0/16"
+  description = "Base CIDR passed to common contract module."
+  type        = string
+  default     = "10.40.0.0/16"
 }
 
 variable "cluster_size" {
-  type    = string
-  default = "large"
+  description = "Cluster sizing tier."
+  type        = string
+  default     = "large"
 }
 
 variable "env" {
-  type    = string
-  default = "prod"
+  description = "Environment name."
+  type        = string
+  default     = "prod"
 }
 
 variable "owner" {
-  type    = string
-  default = "platform-core"
+  description = "Owning team slug."
+  type        = string
+  default     = "platform-core"
 }
 
 variable "cost_center" {
-  type    = string
-  default = "cc-1001"
+  description = "Cost center code."
+  type        = string
+  default     = "cc-1001"
 }
 
 module "common" {
@@ -44,5 +50,6 @@ module "common" {
 }
 
 output "cluster_sizing" {
-  value = module.common.cluster_sizing
+  description = "Multi-cloud node sizing map produced by modules/common."
+  value       = module.common.cluster_sizing
 }

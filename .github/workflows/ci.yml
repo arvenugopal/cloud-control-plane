@@ -112,7 +112,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           tflint --init
-          tflint --recursive
+          CFG="$(pwd)/.tflint.hcl"
+          for d in modules envs pipelines tests; do
+            tflint --config="$CFG" --chdir="$d" --recursive
+          done
 
       - name: Run Checkov IaC scan
         run: |
