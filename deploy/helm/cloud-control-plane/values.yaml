@@ -12,11 +12,27 @@ labels:
   env: dev
   app: cloud-control-plane
 
-serviceAccount:
-  name: control-plane-services
-
 securityContext:
   runAsNonRoot: true
   runAsUser: 10001
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
+
+config:
+  existingSecret: ccp-config
+  oidcIssuer: https://idp.controlplane.local
+  oidcAudience: cloud-control-plane-api
+  otelEndpoint: ""
+
+serviceAccount:
+  name: control-plane-services
+  # Workload identity binding, for example
+  # eks.amazonaws.com/role-arn, azure.workload.identity/client-id or iam.gke.io/gcp-service-account
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

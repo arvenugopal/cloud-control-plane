@@ -1,0 +1,20 @@
+{{- range $svc := list (dict "name" "ccp-inventory" "port" 8001) (dict "name" "ccp-finops" "port" 8002) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $svc.name }}
+  labels:
+    owner: {{ $.Values.labels.owner }}
+    cost_center: {{ $.Values.labels.cost_center }}
+    env: {{ $.Values.labels.env }}
+    app: {{ $.Values.labels.app }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: {{ $svc.name }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: {{ $svc.port }}
+{{- end }}

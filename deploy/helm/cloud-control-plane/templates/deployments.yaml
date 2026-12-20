@@ -30,7 +30,27 @@ spec:
           image: "{{ .Values.image.inventoryRepository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
-            - containerPort: 8001
+            - name: http
+              containerPort: 8001
+          envFrom:
+            # Secret holds CCP_DATABASE_URL (managed Postgres) and CCP_OIDC_JWKS_URL, synced from the
+            # cloud secret store by External Secrets Operator. Without it the service has no database.
+            - secretRef:
+                name: {{ .Values.config.existingSecret }}
+          env:
+            - name: CCP_OIDC_ISSUER
+              value: {{ .Values.config.oidcIssuer | quote }}
+            - name: CCP_OIDC_AUDIENCE
+              value: {{ .Values.config.oidcAudience | quote }}
+            - name: CCP_OTEL_ENDPOINT
+              value: {{ .Values.config.otelEndpoint | quote }}
+            - name: CCP_REPORT_OUTPUT_DIR
+              value: /tmp/reports
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
             privileged: false
             allowPrivilegeEscalation: false
@@ -44,6 +64,9 @@ spec:
             httpGet:
               path: /healthz
               port: 8001
+      volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -77,7 +100,27 @@ spec:
           image: "{{ .Values.image.finopsRepository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
-            - containerPort: 8002
+            - name: http
+              containerPort: 8002
+          envFrom:
+            # Secret holds CCP_DATABASE_URL (managed Postgres) and CCP_OIDC_JWKS_URL, synced from the
+            # cloud secret store by External Secrets Operator. Without it the service has no database.
+            - secretRef:
+                name: {{ .Values.config.existingSecret }}
+          env:
+            - name: CCP_OIDC_ISSUER
+              value: {{ .Values.config.oidcIssuer | quote }}
+            - name: CCP_OIDC_AUDIENCE
+              value: {{ .Values.config.oidcAudience | quote }}
+            - name: CCP_OTEL_ENDPOINT
+              value: {{ .Values.config.otelEndpoint | quote }}
+            - name: CCP_REPORT_OUTPUT_DIR
+              value: /tmp/reports
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
             privileged: false
             allowPrivilegeEscalation: false
@@ -91,3 +134,6 @@ spec:
             httpGet:
               path: /healthz
               port: 8002
+      volumes:
+        - name: tmp
+          emptyDir: {}
