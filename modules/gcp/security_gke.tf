@@ -139,7 +139,7 @@ resource "google_container_node_pool" "core" {
     service_account = google_service_account.gke_nodes.email
     oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
     labels          = local.contract_labels
-    metadata        = {
+    metadata = {
       disable-legacy-endpoints = "true"
     }
     shielded_instance_config {

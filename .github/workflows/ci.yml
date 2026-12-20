@@ -61,7 +61,7 @@ jobs:
 
       - name: Install Kyverno CLI and test ClusterPolicies
         run: |
-          curl -fsSL https://github.com/kyverno/kyverno/releases/download/v1.20.0/kyverno-cli_v1.20.0_linux_x86_64.tar.gz \
+          curl -fsSL https://github.com/kyverno/kyverno/releases/download/v1.13.4/kyverno-cli_v1.13.4_linux_x86_64.tar.gz \
             | tar -xz -C /usr/local/bin kyverno
           kyverno test policy/kyverno/tests
 
