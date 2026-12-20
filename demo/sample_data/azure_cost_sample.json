@@ -1,0 +1,36 @@
+[
+  {
+    "BillingAccountId": "az-ea-1001",
+    "SubscriptionId": "00000000-0000-0000-0000-000000000001",
+    "ResourceLocation": "southeastasia",
+    "MeterCategory": "Azure Kubernetes Service",
+    "ResourceId": "/subscriptions/00000000-0000-0000-0000-000000000001/rg/aks-ccp-prod",
+    "CostInBillingCurrency": 390.0,
+    "AmortizedCost": 340.0,
+    "Quantity": 360.0,
+    "Date": "2026-12-15",
+    "Tags": {
+      "owner": "platform-core",
+      "cost_center": "cc-1001",
+      "env": "prod",
+      "app": "cloud-control-plane"
+    }
+  },
+  {
+    "BillingAccountId": "az-ea-1001",
+    "SubscriptionId": "00000000-0000-0000-0000-000000000001",
+    "ResourceLocation": "southeastasia",
+    "MeterCategory": "Storage",
+    "ResourceId": "/subscriptions/00000000-0000-0000-0000-000000000001/rg/stinvoices",
+    "CostInBillingCurrency": 115.0,
+    "AmortizedCost": 110.0,
+    "Quantity": 1800.0,
+    "Date": "2026-12-15",
+    "Tags": {
+      "owner": "payments-core",
+      "cost_center": "cc-4210",
+      "env": "prod",
+      "app": "payments-ledger"
+    }
+  }
+]

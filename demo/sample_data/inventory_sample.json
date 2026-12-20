@@ -1,0 +1,50 @@
+{
+  "resources": [
+    {
+      "cloud": "aws",
+      "account_id": "222222222222",
+      "region": "ap-southeast-1",
+      "resource_type": "aws_eks_cluster",
+      "resource_id": "arn:aws:eks:ap-southeast-1:222222222222:cluster/ccp-prod-eks",
+      "name": "ccp-prod-eks",
+      "owner": "platform-core",
+      "cost_center": "cc-1001",
+      "env": "prod",
+      "app": "cloud-control-plane",
+      "compliant": true,
+      "drift_status": "in_sync"
+    },
+    {
+      "cloud": "azure",
+      "account_id": "00000000-0000-0000-0000-000000000001",
+      "region": "southeastasia",
+      "resource_type": "azurerm_managed_disk",
+      "resource_id": "/subscriptions/0001/rg/orphan-disk-dev",
+      "name": "orphan-disk-dev",
+      "owner": "payments-core",
+      "cost_center": "cc-4210",
+      "env": "dev",
+      "app": "payments-checkout",
+      "compliant": true,
+      "drift_status": "in_sync",
+      "metadata_json": {
+        "unattached": true,
+        "monthly_cost_usd": 48.0
+      }
+    },
+    {
+      "cloud": "gcp",
+      "account_id": "ccp-platform-prod-0001",
+      "region": "asia-southeast1",
+      "resource_type": "google_container_cluster",
+      "resource_id": "//container.googleapis.com/projects/ccp-prod/clusters/ccp-prod-gke",
+      "name": "ccp-prod-gke",
+      "owner": "platform-core",
+      "cost_center": "cc-1001",
+      "env": "prod",
+      "app": "cloud-control-plane",
+      "compliant": true,
+      "drift_status": "in_sync"
+    }
+  ]
+}

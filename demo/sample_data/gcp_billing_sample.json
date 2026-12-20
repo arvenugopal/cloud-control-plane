@@ -1,0 +1,38 @@
+[
+  {
+    "billing_account_id": "012345-ABCDEF-678910",
+    "project": { "id": "ccp-platform-prod-0001" },
+    "service": { "description": "Kubernetes Engine" },
+    "location": { "region": "asia-southeast1" },
+    "resource": { "global_name": "//container.googleapis.com/projects/ccp-prod/clusters/ccp-prod-gke" },
+    "cost": 340.0,
+    "credits": [{ "name": "Committed Use Discount", "amount": -60.0 }],
+    "usage": { "amount": 1296000, "unit": "seconds" },
+    "usage_start_time": "2026-12-01T00:00:00Z",
+    "usage_end_time": "2026-12-15T23:59:59Z",
+    "labels": [
+      { "key": "owner", "value": "platform-core" },
+      { "key": "cost_center", "value": "cc-1001" },
+      { "key": "env", "value": "prod" },
+      { "key": "app", "value": "cloud-control-plane" }
+    ]
+  },
+  {
+    "billing_account_id": "012345-ABCDEF-678910",
+    "project": { "id": "ccp-payments-prod-0002" },
+    "service": { "description": "Cloud SQL" },
+    "location": { "region": "asia-southeast1" },
+    "resource": { "global_name": "//sqladmin.googleapis.com/projects/ccp-payments/instances/checkout-db" },
+    "cost": 220.0,
+    "credits": [],
+    "usage": { "amount": 360, "unit": "hours" },
+    "usage_start_time": "2026-12-01T00:00:00Z",
+    "usage_end_time": "2026-12-15T23:59:59Z",
+    "labels": [
+      { "key": "owner", "value": "payments-core" },
+      { "key": "cost_center", "value": "cc-4210" },
+      { "key": "env", "value": "prod" },
+      { "key": "app", "value": "payments-checkout" }
+    ]
+  }
+]

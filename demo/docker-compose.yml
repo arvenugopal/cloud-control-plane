@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ccp
+      POSTGRES_PASSWORD: ${CCP_DEMO_DB_PASSWORD:-localdemopass}
+      POSTGRES_DB: controlplane
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ccp -d controlplane"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  localstack:
+    image: localstack/localstack:3.8
+    environment:
+      SERVICES: s3,kms,iam,sts
+      DEFAULT_REGION: ap-southeast-1
+    ports:
+      - "4566:4566"
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    command: azurite-blob --blobHost 0.0.0.0
+    ports:
+      - "10000:10000"
+
+  gcp-storage-emulator:
+    image: fsouza/fake-gcs-server:latest
+    command: ["-scheme", "http", "-port", "4443"]
+    ports:
+      - "4443:4443"
+
+  inventory:
+    build:
+      context: ..
+      dockerfile: services/inventory/Dockerfile
+    environment:
+      CCP_DATABASE_URL: postgresql+psycopg://ccp:${CCP_DEMO_DB_PASSWORD:-localdemopass}@postgres:5432/controlplane
+      CCP_AUTH_REQUIRED: "false"
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  finops:
+    build:
+      context: ..
+      dockerfile: services/finops/Dockerfile
+    environment:
+      CCP_DATABASE_URL: postgresql+psycopg://ccp:${CCP_DEMO_DB_PASSWORD:-localdemopass}@postgres:5432/controlplane
+      CCP_AUTH_REQUIRED: "false"
+      CCP_DEFAULT_MONTHLY_BUDGET_USD: "2500.0"
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy

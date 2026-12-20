@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  python-and-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade "pip>=26.2.0"
+          pip install -r requirements.txt
+
+      - name: Lint, type-check, SAST, and dependency audit
+        run: |
+          ruff check .
+          mypy services
+          bandit -r services -c pyproject.toml
+          pip-audit --skip-editable
+
+      - name: Run unit and integration test suite
+        run: pytest -v
+
+      - name: Run offline multi-cloud demo
+        run: |
+          chmod +x demo/run_demo.sh
+          sh demo/run_demo.sh
+
+  opa-and-kyverno:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: open-policy-agent/setup-opa@v2
+        with:
+          version: latest
+
+      - name: Run OPA unit tests
+        run: opa test policy/opa/ -v
+
+      - name: Install Conftest and evaluate Terraform plan fixtures
+        run: |
+          curl -fsSL https://github.com/open-policy-agent/conftest/releases/download/v0.71.1/conftest_0.71.1_Linux_x86_64.tar.gz \
+            | tar -xz -C /usr/local/bin conftest
+          conftest test policy/opa/fixtures/compliant_plan.json -p policy/opa/
+          if conftest test policy/opa/fixtures/non_compliant_plan.json -p policy/opa/; then
+            echo "Expected non_compliant_plan.json to fail guardrails"
+            exit 1
+          fi
+
+      - name: Install Kyverno CLI and test ClusterPolicies
+        run: |
+          curl -fsSL https://github.com/kyverno/kyverno/releases/download/v1.20.0/kyverno-cli_v1.20.0_linux_x86_64.tar.gz \
+            | tar -xz -C /usr/local/bin kyverno
+          kyverno test policy/kyverno/tests
+
+  terraform-validate-tflint-checkov:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Terraform format check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init, validate, and offline mock tests
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          for dir in \
+            modules/common modules/aws modules/azure modules/gcp tests/terraform \
+            envs/aws/dev envs/aws/stage envs/aws/prod \
+            envs/azure/dev envs/azure/stage envs/azure/prod \
+            envs/gcp/dev envs/gcp/stage envs/gcp/prod \
+            pipelines/aws/terraform pipelines/azure/terraform pipelines/gcp/terraform; do
+            echo "::group::Validate $dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+          for test_dir in modules/common modules/aws modules/azure modules/gcp tests/terraform; do
+            echo "::group::Test $test_dir"
+            terraform -chdir="$test_dir" test -no-color
+            echo "::endgroup::"
+          done
+
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.54.0
+
+      - name: Run TFLint across modules, envs, and pipelines
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --init
+          tflint --recursive
+
+      - name: Run Checkov IaC scan
+        run: |
+          python -m pip install --upgrade pip checkov
+          checkov -d modules -d envs -d pipelines --framework terraform --compact --quiet
+
+  compose-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Docker Compose demo configuration
+        run: docker compose -f demo/docker-compose.yml config -q
