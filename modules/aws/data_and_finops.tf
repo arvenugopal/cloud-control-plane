@@ -118,6 +118,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
   rule {
     id     = "expire-old-logs"
     status = "Enabled"
+    filter {}
     abort_incomplete_multipart_upload {
       days_after_initiation = 7
     }
@@ -170,6 +171,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "cur_exports" {
   rule {
     id     = "cur-retention"
     status = "Enabled"
+    filter {}
     abort_incomplete_multipart_upload {
       days_after_initiation = 7
     }
