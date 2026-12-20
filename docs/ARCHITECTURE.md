@@ -189,7 +189,7 @@ Across **CodePipeline V2**, **Azure Pipelines**, and **Cloud Build / Cloud Deplo
 
 1. **Plan Stage:** Generates the binary Terraform plan (`tfplan.bin`) and writes its SHA-256 digest (`tfplan.sha256`) alongside human-readable summary output.
 2. **Approval Gate:** Approvers inspect the plan summary and digest (`Plan SHA-256`) before granting approval.
-3. **Apply Stage:** Recomputes `sha256sum tfplan.bin` inside the apply step and aborts non-zero if it mismatches the approved digest — guaranteeing that **what was approved is bit-for-bit identical to what is applied**.
+3. **Apply Stage:** Recomputes `sha256sum tfplan.bin` inside the apply step and aborts non-zero if it does not match the digest recorded before approval (CodePipeline variable, Azure job output variable, or the approved Cloud Build substitution), never the digest file stored beside the plan. What was approved is then bit-for-bit what is applied.
 
 ---
 

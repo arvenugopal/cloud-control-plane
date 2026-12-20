@@ -14,7 +14,7 @@ In multi-stage infrastructure delivery pipelines, running `terraform plan` durin
 
 Every native pipeline (AWS CodePipeline V2, Azure Pipelines, GCP Cloud Build) implements the `plan-hash` verification pattern (`pipelines/common/verify_plan_hash.sh`):
 1. The **Plan** stage writes the deterministic binary plan (`tfplan.bin`), its human-readable plan summary, and a cryptographic SHA-256 digest file (`tfplan.sha256`), storing them as immutable/versioned stage artifacts.
-2. The **Approval** gate records the `tfplan.sha256` digest that the reviewer inspected.
+2. The **Approval** gate records the digest outside the artifact store, where the reviewer sees it: a CodePipeline variable (`PlanVars.PLAN_SHA256`) shown in the manual approval, an Azure Pipelines job output variable (`planStep.planSha256`) read by the deployment job behind the environment approval, and the `_APPROVED_PLAN_SHA256` substitution on the approved Cloud Build apply build. The `tfplan.sha256` file kept next to the plan is for people only and is never used for the check, because anyone able to replace the plan could replace that file too.
 3. The **Apply** stage runs with an elevated least-privilege deployment role that downloads `tfplan.bin` and **aborts immediately** if `sha256sum tfplan.bin` does not match the approved hash before calling `terraform apply tfplan.bin`. Direct `terraform apply` without an approved plan hash is forbidden in CI.
 
 ## Consequences
