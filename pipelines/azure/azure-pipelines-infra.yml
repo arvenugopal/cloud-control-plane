@@ -61,6 +61,8 @@ stages:
     jobs:
       - deployment: DeployDev
         environment: dev
+        variables:
+          approvedPlanSha256: $[ stageDependencies.Plan.PlanDev.outputs['planStep.planSha256'] ]
         strategy:
           runOnce:
             deploy:
@@ -72,12 +74,15 @@ stages:
                     serviceConnection: $(serviceConnection)
                     stateResourceGroup: $(stateResourceGroup)
                     stateStorageAccount: $(stateStorageAccount)
+                    approvedPlanSha256: $(approvedPlanSha256)
 
   - stage: ApplyStage
-    dependsOn: ApplyDev
+    dependsOn: [Plan, ApplyDev]
     jobs:
       - deployment: DeployStage
         environment: stage
+        variables:
+          approvedPlanSha256: $[ stageDependencies.Plan.PlanStage.outputs['planStep.planSha256'] ]
         strategy:
           runOnce:
             deploy:
@@ -89,12 +94,15 @@ stages:
                     serviceConnection: $(serviceConnection)
                     stateResourceGroup: $(stateResourceGroup)
                     stateStorageAccount: $(stateStorageAccount)
+                    approvedPlanSha256: $(approvedPlanSha256)
 
   - stage: ApplyProd
-    dependsOn: ApplyStage
+    dependsOn: [Plan, ApplyStage]
     jobs:
       - deployment: DeployProd
         environment: prod
+        variables:
+          approvedPlanSha256: $[ stageDependencies.Plan.PlanProd.outputs['planStep.planSha256'] ]
         strategy:
           runOnce:
             deploy:
@@ -106,3 +114,4 @@ stages:
                     serviceConnection: $(serviceConnection)
                     stateResourceGroup: $(stateResourceGroup)
                     stateStorageAccount: $(stateStorageAccount)
+                    approvedPlanSha256: $(approvedPlanSha256)

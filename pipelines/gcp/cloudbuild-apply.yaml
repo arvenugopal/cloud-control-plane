@@ -3,6 +3,9 @@ substitutions:
   _STATE_BUCKET: ccp-prod-state
   _PLAN_BUCKET: ccp-prod-plans
   _PLAN_BUILD_ID: ""
+  # Digest printed by cloudbuild-plan.yaml. The approver checks it on the build before approving;
+  # the tfplan.sha256 object in the bucket is not trusted for this check.
+  _APPROVED_PLAN_SHA256: ""
 
 steps:
   - name: gcr.io/cloud-builders/gsutil
@@ -13,7 +16,7 @@ steps:
       - -c
       - |
         set -euo pipefail
-        sh pipelines/common/verify_plan_hash.sh /workspace/tfplan.bin /workspace/tfplan.sha256
+        sh pipelines/common/verify_plan_hash.sh /workspace/tfplan.bin "${_APPROVED_PLAN_SHA256}"
         terraform -chdir="${_TARGET_ENV}" init -input=false -backend-config="bucket=${_STATE_BUCKET}" -backend-config="prefix=${_TARGET_ENV}"
         terraform -chdir="${_TARGET_ENV}" apply -input=false -auto-approve /workspace/tfplan.bin
 options:

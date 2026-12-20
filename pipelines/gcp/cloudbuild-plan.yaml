@@ -13,7 +13,8 @@ steps:
         terraform -chdir="${_TARGET_ENV}" init -input=false -backend-config="bucket=${_STATE_BUCKET}" -backend-config="prefix=${_TARGET_ENV}"
         terraform -chdir="${_TARGET_ENV}" plan -input=false -no-color -out=/workspace/tfplan.bin
         sha256sum /workspace/tfplan.bin > /workspace/tfplan.sha256
-        cat /workspace/tfplan.sha256
+        echo "Plan SHA-256 to approve (pass it as _APPROVED_PLAN_SHA256 to the apply build):"
+        cut -d " " -f1 /workspace/tfplan.sha256
   - name: gcr.io/cloud-builders/gsutil
     args: ["cp", "/workspace/tfplan.bin", "/workspace/tfplan.sha256", "gs://${_PLAN_BUCKET}/${_TARGET_ENV}/${BUILD_ID}/"]
 options:

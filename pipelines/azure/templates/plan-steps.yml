@@ -10,6 +10,7 @@ parameters:
 
 steps:
   - task: AzureCLI@2
+    name: planStep
     displayName: "Plan and Save SHA-256 Digest (${{ parameters.envName }})"
     inputs:
       azureSubscription: ${{ parameters.serviceConnection }}
@@ -29,7 +30,10 @@ steps:
           -backend-config="key=${{ parameters.envName }}.tfstate" \
           -backend-config="use_azuread_auth=true"
         terraform -chdir="${DIR}" plan -input=false -no-color -out="$(Build.ArtifactStagingDirectory)/tfplan.bin"
-        sha256sum "$(Build.ArtifactStagingDirectory)/tfplan.bin" > "$(Build.ArtifactStagingDirectory)/tfplan.sha256"
+        PLAN_SHA256="$(sha256sum "$(Build.ArtifactStagingDirectory)/tfplan.bin" | awk '{print $1}')"
+        echo "${PLAN_SHA256}  tfplan.bin" > "$(Build.ArtifactStagingDirectory)/tfplan.sha256"
+        # Output variable read by the Apply deployment job; the file in the artifact is not trusted.
+        echo "##vso[task.setvariable variable=planSha256;isOutput=true]${PLAN_SHA256}"
         terraform -chdir="${DIR}" show -no-color "$(Build.ArtifactStagingDirectory)/tfplan.bin" > "$(Build.ArtifactStagingDirectory)/tfplan.summary.txt"
         echo "Approved Plan SHA-256 (${{ parameters.envName }}):"
         cat "$(Build.ArtifactStagingDirectory)/tfplan.sha256"

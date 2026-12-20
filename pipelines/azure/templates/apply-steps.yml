@@ -7,6 +7,8 @@ parameters:
     type: string
   - name: stateStorageAccount
     type: string
+  - name: approvedPlanSha256
+    type: string
 
 steps:
   - download: current
@@ -24,7 +26,8 @@ steps:
         export ARM_CLIENT_ID="$servicePrincipalId"
         export ARM_TENANT_ID="$tenantId"
         PLAN_DIR="$(Pipeline.Workspace)/tfplan-${{ parameters.envName }}"
-        bash pipelines/common/verify_plan_hash.sh "${PLAN_DIR}/tfplan.bin" "${PLAN_DIR}/tfplan.sha256"
+        # Digest comes from the Plan job's output variable, recorded before the environment approval.
+        bash pipelines/common/verify_plan_hash.sh "${PLAN_DIR}/tfplan.bin" "${{ parameters.approvedPlanSha256 }}"
         DIR="envs/azure/${{ parameters.envName }}"
         terraform -chdir="${DIR}" init -input=false \
           -backend-config="resource_group_name=${{ parameters.stateResourceGroup }}" \
