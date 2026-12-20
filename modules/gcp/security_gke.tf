@@ -12,20 +12,20 @@ resource "google_kms_crypto_key" "platform" {
 }
 
 resource "google_service_account" "gke_nodes" {
-  account_id   = substr("${var.name_prefix}-nodes", 0, 28)
+  account_id   = "${trimsuffix(substr(var.name_prefix, 0, 20), "-")}-nodes"
   project      = var.project_id
   display_name = "Least-privilege GKE management nodes service account"
 }
 
 resource "google_service_account" "ci_builder" {
-  account_id   = substr("${var.name_prefix}-ci", 0, 28)
+  account_id   = "${trimsuffix(substr(var.name_prefix, 0, 20), "-")}-ci"
   project      = var.project_id
   display_name = "Workload Identity CI builder service account"
 }
 
 resource "google_iam_workload_identity_pool" "github" {
   project                   = var.project_id
-  workload_identity_pool_id = "${var.name_prefix}-gh-pool"
+  workload_identity_pool_id = "${trimsuffix(substr(var.name_prefix, 0, 24), "-")}-gh"
   display_name              = "GitHub Actions OIDC Pool"
 }
 
