@@ -61,6 +61,27 @@ kubectl apply -f policy/kyverno/
 
 ---
 
+## Inventory API Pagination
+
+`GET /api/v1/resources` accepts optional `limit` and `offset` query parameters:
+
+| Parameter | Accepted values | Default |
+|---|---|---|
+| `limit` | Integer from 1 to 1000 | All matching resources (existing behaviour) |
+| `offset` | Integer from 0 to 9223372036854775807 | 0 |
+
+For example, `/api/v1/resources?cloud=aws&limit=25&offset=0` returns the first
+25 matching resources. Request `offset=25` for the next page, keeping the same
+filters and limit. Filtering happens before pagination, results remain ordered
+by descending resource ID, and the response remains a JSON array. An offset past
+the last match returns `[]`; invalid pagination values return HTTP 422.
+
+The endpoint still requires a bearer token with `platform:read` scope. This is
+offset pagination, not an opaque cursor or a snapshot: concurrent insertions or
+deletions can shift items between page requests.
+
+---
+
 ## Architecture Summary
 
 ```mermaid
