@@ -103,6 +103,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         env: str | None = None,
         compliant: bool | None = None,
         drift_status: str | None = None,
+        limit: int | None = Query(
+            default=None,
+            ge=1,
+            le=1000,
+            description="Maximum resources to return (1–1000). Omit to return all matches.",
+        ),
+        offset: int = Query(
+            default=0,
+            ge=0,
+            le=2**63 - 1,
+            description="Number of matching resources to skip, in descending ID order.",
+        ),
         _principal: AuthenticatedPrincipal = Depends(require_scope("platform:read")),  # noqa: B008
         db: Session = Depends(get_db),  # noqa: B008
     ) -> list[ResourceOut]:
@@ -119,7 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             stmt = stmt.where(CloudResource.compliant.is_(compliant))
         if drift_status:
             stmt = stmt.where(CloudResource.drift_status == drift_status)
-        rows = db.scalars(stmt.order_by(CloudResource.id.desc())).all()
+        rows = db.scalars(stmt.order_by(CloudResource.id.desc()).limit(limit).offset(offset)).all()
         return [ResourceOut.model_validate(r, from_attributes=True) for r in rows]
 
     @application.post("/api/v1/drift", response_model=DriftCheckOut, status_code=201)
