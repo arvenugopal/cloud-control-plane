@@ -105,6 +105,30 @@ flowchart TB
 
 ---
 
+## Find non-compliant resources by team
+
+Send this JSON-RPC request to `POST /mcp` with a bearer token that has the
+`agent:query` scope. The tool takes no arguments.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {"name": "get_non_compliant_resources", "arguments": {}}
+}
+```
+
+Parse `result.content[0].text` as JSON to get resource IDs grouped by owner and cloud.
+Only inventory rows with `compliant=false` appear. For example, one team might own
+resources in two clouds.
+
+```json
+{"by_owner": {"payments": {"aws": ["bucket-a", "bucket-z"], "gcp": ["bucket-b"]}}}
+```
+
+If there are no matches, the tool returns `{"by_owner": {}}`.
+
 ## Community & Contributing
 
 Licensed under **Apache License 2.0** ([`LICENSE`](LICENSE)). See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and the starter issues list in [`docs/good-first-issues.md`](docs/good-first-issues.md). All fixtures use sample synthetic data only. Controls not yet built are listed in [`docs/known-gaps.md`](docs/known-gaps.md).
