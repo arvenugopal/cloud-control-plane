@@ -88,6 +88,158 @@ def _infer_cloud(resource_type: str) -> str:
     return "kubernetes"
 
 
+def _extract_resource_tags(rtype: str, after: dict[str, Any]) -> dict[str, Any] | None:
+    """Return tag/label dictionary for taggable Terraform resource types."""
+    if rtype in TAGGABLE_AWS_AZURE:
+        merged = dict(after.get("tags_all") or {})
+        merged.update(after.get("tags") or {})
+        return merged
+    if rtype in TAGGABLE_GCP_LABELS:
+        return dict(after.get("labels") or {})
+    if rtype == "google_sql_database_instance":
+        settings_list = after.get("settings") or []
+        if settings_list and isinstance(settings_list, list):
+            return dict(settings_list[0].get("user_labels") or {})
+    return None
+
+
+def _check_encryption_and_public_access(
+    rtype: str,
+    address: str,
+    after: dict[str, Any],
+) -> list[PolicyViolation]:
+    """Validate encryption-at-rest and public-exposure guardrails for a resource."""
+    violations: list[PolicyViolation] = []
+    if rtype == "aws_db_instance" and after.get("storage_encrypted") is not True:
+        violations.append(
+            PolicyViolation(
+                cloud="aws",
+                resource_address=address,
+                resource_type=rtype,
+                rule_id="CCP-ENC-001",
+                severity="CRITICAL",
+                message="RDS instance must set storage_encrypted = true",
+            )
+        )
+    if rtype == "google_storage_bucket" and not after.get("encryption"):
+        violations.append(
+            PolicyViolation(
+                cloud="gcp",
+                resource_address=address,
+                resource_type=rtype,
+                rule_id="CCP-ENC-002",
+                severity="HIGH",
+                message="GCS bucket must configure CMEK default_kms_key_name",
+            )
+        )
+    if rtype == "azurerm_storage_account" and after.get("min_tls_version") != "TLS1_2":
+        violations.append(
+            PolicyViolation(
+                cloud="azure",
+                resource_address=address,
+                resource_type=rtype,
+                rule_id="CCP-ENC-003",
+                severity="HIGH",
+                message="Azure Storage Account must set min_tls_version = TLS1_2",
+            )
+        )
+    if rtype == "aws_s3_bucket_public_access_block":
+        flags = (
+            "block_public_acls",
+            "block_public_policy",
+            "ignore_public_acls",
+            "restrict_public_buckets",
+        )
+        if not all(after.get(f) is True for f in flags):
+            violations.append(
+                PolicyViolation(
+                    cloud="aws",
+                    resource_address=address,
+                    resource_type=rtype,
+                    rule_id="CCP-PUB-001",
+                    severity="CRITICAL",
+                    message="S3 bucket public access block flags must all be true",
+                )
+            )
+    if rtype == "aws_db_instance" and after.get("publicly_accessible") is True:
+        violations.append(
+            PolicyViolation(
+                cloud="aws",
+                resource_address=address,
+                resource_type=rtype,
+                rule_id="CCP-PUB-002",
+                severity="CRITICAL",
+                message="RDS instance must not set publicly_accessible = true",
+            )
+        )
+    if rtype == "azurerm_storage_account" and (
+        after.get("allow_nested_items_to_be_public") is not False
+        or after.get("public_network_access_enabled") is not False
+    ):
+        violations.append(
+            PolicyViolation(
+                cloud="azure",
+                resource_address=address,
+                resource_type=rtype,
+                rule_id="CCP-PUB-003",
+                severity="CRITICAL",
+                message="Azure Storage Account must disable public nested items & network access",
+            )
+        )
+    if rtype == "google_storage_bucket" and after.get("public_access_prevention") != "enforced":
+        violations.append(
+            PolicyViolation(
+                cloud="gcp",
+                resource_address=address,
+                resource_type=rtype,
+                rule_id="CCP-PUB-004",
+                severity="CRITICAL",
+                message="GCS bucket must set public_access_prevention = enforced",
+            )
+        )
+    return violations
+
+
+def _evaluate_resource_change(rc: dict[str, Any]) -> list[PolicyViolation]:
+    """Evaluate a single mutating Terraform resource_change block."""
+    violations: list[PolicyViolation] = []
+    rtype = str(rc.get("type", ""))
+    address = str(rc.get("address", rtype))
+    after: dict[str, Any] = rc.get("change", {}).get("after") or {}
+    cloud = _infer_cloud(rtype)
+
+    tags = _extract_resource_tags(rtype, after)
+    if tags is not None:
+        missing = [k for k in REQUIRED_TAGS if not str(tags.get(k, "") or "").strip()]
+        if missing:
+            violations.append(
+                PolicyViolation(
+                    cloud=cloud,
+                    resource_address=address,
+                    resource_type=rtype,
+                    rule_id="CCP-TAGS-001",
+                    severity="MEDIUM",
+                    message=f"Missing required tags: {', '.join(missing)}",
+                )
+            )
+
+    loc = str(after.get("location") or after.get("region") or "")
+    if loc and loc not in ALLOWED_REGIONS:
+        violations.append(
+            PolicyViolation(
+                cloud=cloud,
+                resource_address=address,
+                resource_type=rtype,
+                rule_id="CCP-REGION-002",
+                severity="HIGH",
+                message=f"Disallowed region/location {loc!r}",
+            )
+        )
+
+    violations.extend(_check_encryption_and_public_access(rtype, address, after))
+    return violations
+
+
 def evaluate_terraform_plan(plan_data: dict[str, Any]) -> tuple[int, list[PolicyViolation]]:
     """Evaluate Terraform plan JSON against the OPA guardrail rule set."""
     violations: list[PolicyViolation] = []
@@ -117,146 +269,7 @@ def evaluate_terraform_plan(plan_data: dict[str, Any]) -> tuple[int, list[Policy
         if not actions.intersection({"create", "update"}):
             continue
         checked += 1
-        rtype = str(rc.get("type", ""))
-        address = str(rc.get("address", rtype))
-        after: dict[str, Any] = rc.get("change", {}).get("after") or {}
-        cloud = _infer_cloud(rtype)
-
-        # 1. Tags/Labels parity
-        tags: dict[str, Any] | None = None
-        if rtype in TAGGABLE_AWS_AZURE:
-            merged = dict(after.get("tags_all") or {})
-            merged.update(after.get("tags") or {})
-            tags = merged
-        elif rtype in TAGGABLE_GCP_LABELS:
-            tags = dict(after.get("labels") or {})
-        elif rtype == "google_sql_database_instance":
-            settings_list = after.get("settings") or []
-            if settings_list and isinstance(settings_list, list):
-                tags = dict(settings_list[0].get("user_labels") or {})
-
-        if tags is not None:
-            missing = [
-                k for k in REQUIRED_TAGS if not str(tags.get(k, "") or "").strip()
-            ]
-            if missing:
-                violations.append(
-                    PolicyViolation(
-                        cloud=cloud,
-                        resource_address=address,
-                        resource_type=rtype,
-                        rule_id="CCP-TAGS-001",
-                        severity="MEDIUM",
-                        message=f"Missing required tags: {', '.join(missing)}",
-                    )
-                )
-
-        # 2. Region allowlist
-        loc = str(after.get("location") or after.get("region") or "")
-        if loc and loc not in ALLOWED_REGIONS:
-            violations.append(
-                PolicyViolation(
-                    cloud=cloud,
-                    resource_address=address,
-                    resource_type=rtype,
-                    rule_id="CCP-REGION-002",
-                    severity="HIGH",
-                    message=f"Disallowed region/location {loc!r}",
-                )
-            )
-
-        # 3. Encryption at rest
-        if rtype == "aws_db_instance" and after.get("storage_encrypted") is not True:
-            violations.append(
-                PolicyViolation(
-                    cloud="aws",
-                    resource_address=address,
-                    resource_type=rtype,
-                    rule_id="CCP-ENC-001",
-                    severity="CRITICAL",
-                    message="RDS instance must set storage_encrypted = true",
-                )
-            )
-        if rtype == "google_storage_bucket" and not after.get("encryption"):
-            violations.append(
-                PolicyViolation(
-                    cloud="gcp",
-                    resource_address=address,
-                    resource_type=rtype,
-                    rule_id="CCP-ENC-002",
-                    severity="HIGH",
-                    message="GCS bucket must configure CMEK default_kms_key_name",
-                )
-            )
-        if rtype == "azurerm_storage_account" and after.get("min_tls_version") != "TLS1_2":
-            violations.append(
-                PolicyViolation(
-                    cloud="azure",
-                    resource_address=address,
-                    resource_type=rtype,
-                    rule_id="CCP-ENC-003",
-                    severity="HIGH",
-                    message="Azure Storage Account must set min_tls_version = TLS1_2",
-                )
-            )
-
-        # 4. No public storage or databases
-        if rtype == "aws_s3_bucket_public_access_block":
-            flags = (
-                "block_public_acls",
-                "block_public_policy",
-                "ignore_public_acls",
-                "restrict_public_buckets",
-            )
-            if not all(after.get(f) is True for f in flags):
-                violations.append(
-                    PolicyViolation(
-                        cloud="aws",
-                        resource_address=address,
-                        resource_type=rtype,
-                        rule_id="CCP-PUB-001",
-                        severity="CRITICAL",
-                        message="S3 bucket public access block flags must all be true",
-                    )
-                )
-        if rtype == "aws_db_instance" and after.get("publicly_accessible") is True:
-            violations.append(
-                PolicyViolation(
-                    cloud="aws",
-                    resource_address=address,
-                    resource_type=rtype,
-                    rule_id="CCP-PUB-002",
-                    severity="CRITICAL",
-                    message="RDS instance must not set publicly_accessible = true",
-                )
-            )
-        if rtype == "azurerm_storage_account" and (
-            after.get("allow_nested_items_to_be_public") is not False
-            or after.get("public_network_access_enabled") is not False
-        ):
-            violations.append(
-                PolicyViolation(
-                    cloud="azure",
-                    resource_address=address,
-                    resource_type=rtype,
-                    rule_id="CCP-PUB-003",
-                    severity="CRITICAL",
-                    message=(
-                        "Azure Storage Account must disable public nested items & network access"
-                    ),
-                )
-            )
-        if rtype == "google_storage_bucket" and after.get("public_access_prevention") != "enforced":
-            violations.append(
-                PolicyViolation(
-                    cloud="gcp",
-                    resource_address=address,
-                    resource_type=rtype,
-                    rule_id="CCP-PUB-004",
-                    severity="CRITICAL",
-                    message="GCS bucket must set public_access_prevention = enforced",
-                )
-            )
+        violations.extend(_evaluate_resource_change(rc))
 
     return checked, violations
 
