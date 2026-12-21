@@ -54,6 +54,11 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {"type": "object", "properties": {"cloud": {"type": "string"}}},
     },
     {
+        "name": "get_non_compliant_resources",
+        "description": "List non-compliant inventory resource IDs grouped by owner and cloud.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
         "name": "get_cost_summary",
         "description": "Query normalized FOCUS monthly spend grouped by provider and owner.",
         "inputSchema": {
@@ -139,6 +144,18 @@ def _handle_tool_call(db: Session, name: str, args: dict[str, Any]) -> dict[str,
                 for f in findings[:50]
             ],
         }
+
+    if name == "get_non_compliant_resources":
+        stmt = (
+            select(CloudResource.owner, CloudResource.cloud, CloudResource.resource_id)
+            .where(CloudResource.compliant.is_(False))
+            .order_by(CloudResource.owner, CloudResource.cloud, CloudResource.resource_id)
+        )
+        by_owner_and_cloud: dict[str, dict[str, list[str]]] = {}
+        for resource_owner, provider, resource_id in db.execute(stmt):
+            clouds = by_owner_and_cloud.setdefault(resource_owner, {})
+            clouds.setdefault(provider, []).append(resource_id)
+        return {"by_owner": by_owner_and_cloud}
 
     if name == "get_cost_summary":
         cost_stmt = select(FocusCostRecord)
