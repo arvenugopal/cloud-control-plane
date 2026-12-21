@@ -202,6 +202,7 @@ def test_finops_ingest_forecast_alerts_and_mcp_cross_query(
         "query_inventory",
         "get_drift_status",
         "get_compliance_summary",
+        "get_non_compliant_resources",
         "get_cost_summary",
     }
 
@@ -219,3 +220,64 @@ def test_finops_ingest_forecast_alerts_and_mcp_cross_query(
     parsed = json.loads(mcp_cost.json()["result"]["content"][0]["text"])
     assert parsed["total_effective_usd"] == 500.0
     assert parsed["by_owner"]["payments-core"] == 500.0
+
+
+def _non_compliant_resources(client: TestClient, token: str) -> dict[str, Any]:
+    response = client.post(
+        "/mcp",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "get_non_compliant_resources", "arguments": {}},
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert "error" not in body
+    return json.loads(body["result"]["content"][0]["text"])
+
+
+def test_mcp_non_compliant_resources_empty(
+    inventory_client: TestClient, token_factory: Any
+) -> None:
+    result = _non_compliant_resources(inventory_client, token_factory(scope="agent:query"))
+    assert result == {"by_owner": {}}
+
+
+def test_mcp_non_compliant_resources_by_owner_and_cloud(
+    inventory_client: TestClient, token_factory: Any
+) -> None:
+    resources = [
+        {
+            "resource_id": resource_id,
+            "name": resource_id,
+            "cloud": cloud,
+            "owner": owner,
+            "compliant": compliant,
+            "account_id": "sample",
+            "region": "test-region",
+            "resource_type": "bucket",
+        }
+        for resource_id, cloud, owner, compliant in [
+            ("bucket-z", "aws", "payments", False),
+            ("bucket-b", "gcp", "payments", False),
+            ("bucket-c", "aws", "search", False),
+            ("bucket-d", "aws", "payments", True),
+            ("bucket-a", "aws", "payments", False),
+        ]
+    ]
+    sync = inventory_client.post(
+        "/api/v1/resources/sync",
+        headers={"Authorization": f"Bearer {token_factory(scope='platform:write')}"},
+        json={"resources": resources},
+    )
+    assert sync.status_code == 200
+    result = _non_compliant_resources(inventory_client, token_factory(scope="agent:query"))
+    assert result == {
+        "by_owner": {
+            "payments": {"aws": ["bucket-a", "bucket-z"], "gcp": ["bucket-b"]},
+            "search": {"aws": ["bucket-c"]},
+        }
+    }
