@@ -1,0 +1,53 @@
+[
+  {
+    "source": "aws_cur",
+    "records": [
+      {
+        "product/ProductName": "Amazon EC2",
+        "lineItem/ResourceId": "i-spot-example",
+        "lineItem/LineItemType": "Usage",
+        "pricing/term": "Spot",
+        "lineItem/UsageAmount": 1,
+        "lineItem/UnblendedCost": 0.04,
+        "lineItem/CurrencyCode": "USD",
+        "lineItem/UsageStartDate": "2026-12-01T00:00:00Z",
+        "lineItem/UsageEndDate": "2026-12-01T01:00:00Z",
+        "resource_tags": {"owner": "batch", "cost_center": "cc-demo", "env": "dev", "app": "worker"}
+      }
+    ]
+  },
+  {
+    "source": "azure_export",
+    "records": [
+      {
+        "MeterCategory": "Virtual Machines",
+        "ResourceId": "vm-spot-example",
+        "ChargeType": "Usage",
+        "PricingModel": "Spot",
+        "Quantity": 1,
+        "CostInBillingCurrency": 0.03,
+        "BillingCurrency": "EUR",
+        "Date": "2026-12-01",
+        "Tags": {"owner": "batch", "cost_center": "cc-demo", "env": "dev", "app": "worker"}
+      }
+    ]
+  },
+  {
+    "source": "gcp_bigquery",
+    "records": [
+      {
+        "service": {"description": "Compute Engine"},
+        "sku": {"description": "Spot Preemptible Instance Core"},
+        "resource": {"name": "spot-worker-example"},
+        "cost_type": "usage",
+        "pricing_category": "Spot",
+        "usage": {"amount": 3600, "unit": "seconds"},
+        "cost": 0.02,
+        "currency": "GBP",
+        "usage_start_time": "2026-12-01T00:00:00Z",
+        "usage_end_time": "2026-12-01T01:00:00Z",
+        "labels": {"owner": "batch", "cost_center": "cc-demo", "env": "dev", "app": "worker"}
+      }
+    ]
+  }
+]
